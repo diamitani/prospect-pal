@@ -97,7 +97,7 @@ const PIPELINE_NODES: PipelineNode[] = [
     stage: "data",
     icon: Search,
     binding: "n8n-nodes-base.apollo",
-    badge: "94.8% Match",
+    badge: "SMTP Verified",
     description: "Cascades through Apollo, Clay, Prospeo, and Dropcontact to find verified work emails and direct dials with live SMTP bounce checks.",
     outputPreview: "{\n  \"provider\": \"apollo_clay_waterfall\",\n  \"email\": \"s.jenkins@datadog.com\",\n  \"smtp_check\": \"VALID_DELIVERABLE\",\n  \"confidence\": 0.98\n}",
   },
@@ -123,7 +123,7 @@ const PIPELINE_NODES: PipelineNode[] = [
     binding: "n8n-nodes-base.openai",
     badge: "Zero-Slop",
     description: "Generates high-converting Problem-Agitate-Solution cold copy tailored to individual pain points with zero generic AI clichés.",
-    outputPreview: "{\n  \"hook\": \"Saw Datadog is scaling to 14 Kubernetes clusters this quarter.\",\n  \"agitate\": \"Most teams lose 20+ dev hours weekly on manual drift checks.\",\n  \"solution\": \"Our engine auto-syncs configs in 3s without agent rebuilds.\"\n}",
+    outputPreview: "{\n  \"hook\": \"Saw Datadog is scaling to 14 Kubernetes clusters this quarter.\",\n  \"agitate\": \"Most teams lose dev hours every week on manual drift checks.\",\n  \"solution\": \"Our engine auto-syncs configs in 3s without agent rebuilds.\"\n}",
   },
   {
     id: "07-crm-upsert",
@@ -215,8 +215,8 @@ const BENTO_FEATURES: BentoItem[] = [
     category: "Data Integrity",
     desc: "Cascades through Apollo, Clay, Prospeo, and Dropcontact. Every email undergoes live MX and SMTP bounce checks before enrollment.",
     icon: Search,
-    stat: "94.8%",
-    statLabel: "Verified deliverability",
+    stat: "Live",
+    statLabel: "SMTP bounce checks",
     colSpan: "col-span-1",
     badge: "Waterfall",
   },
@@ -266,14 +266,14 @@ const PLAYGROUND_PRESETS: PlaygroundPreset[] = [
     tools: "Twenty CRM + Apollo.io + Smartlead",
     pasOutput: {
       hook: "Saw your team is scaling clusters across multi-region EKS on AWS.",
-      agitate: "Most engineering leads we speak with waste 15+ hours weekly debugging node auto-scaling drift.",
+      agitate: "Most engineering leads we speak with lose hours every week debugging node auto-scaling drift.",
       solution: "We cut idle Kubernetes spend by 35% with zero agent downtime. Open to seeing the 2-minute benchmark?",
     },
     metrics: {
       discovered: 120,
       shielded: 18,
       verified: 98,
-      estimatedReplyRate: "8.4%",
+      estimatedReplyRate: "tracked per send",
     },
   },
   {
@@ -342,10 +342,10 @@ const TESTIMONIALS = [
     name: "Emily Carter",
     role: "VP of Sales",
     company: "Brightline Tech",
-    metric: "8.4% Positive Reply",
-    subMetric: "Up from 1.8% Generic AI",
+    metric: "3-Sentence PAS",
+    subMetric: "No generic AI copy",
     useCase: "Enterprise HR Tech",
-    quote: "The 3-sentence PAS framework is the secret weapon. No generic AI fluff, just pure pain points grounded in actual company research. We booked 22 qualified enterprise demos in month one.",
+    quote: "The 3-sentence PAS framework is the secret weapon. No generic AI fluff, just pure pain points grounded in actual company research.",
   },
   {
     name: "Lucas Meyer",
@@ -947,11 +947,11 @@ export default function HomePage() {
             >
               <div style={{ background: "#FFFFFF", padding: "16px 20px" }}>
                 <div style={{ fontSize: 11, color: "#7E8B9B", textTransform: "uppercase", letterSpacing: "0.05em", fontFamily: "var(--font-mono, monospace)" }}>
-                  Verified Reply Rate
+                  Send Mode
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 800, color: "#14142D", marginTop: 4, display: "flex", alignItems: "baseline", gap: 6 }}>
-                  38.4%
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#10B981" }}>+14.2% vs generic</span>
+                  Draft-only
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#10B981" }}>until a human approves</span>
                 </div>
               </div>
               <div style={{ background: "#FFFFFF", padding: "16px 20px" }}>
@@ -968,8 +968,8 @@ export default function HomePage() {
                   Waterfall Deliverability
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 800, color: "#2563EB", marginTop: 4, display: "flex", alignItems: "baseline", gap: 6 }}>
-                  94.8%
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#58718A" }}>SMTP verified</span>
+                  Live
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#58718A" }}>SMTP verified per lead</span>
                 </div>
               </div>
               <div style={{ background: "#FFFFFF", padding: "16px 20px" }}>
@@ -1522,7 +1522,7 @@ export default function HomePage() {
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {[
-                  "94.8% average deliverability across verified work emails",
+                  "Live SMTP and MX checks on every email before it sends",
                   "Multi-source fallback cascade preserves API credit spend",
                   "Direct MX and mailbox ping checks prevent spam-trap hits",
                 ].map((item) => (
@@ -1629,10 +1629,10 @@ export default function HomePage() {
 
               <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: 12, padding: "14px 16px" }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: "#16A34A", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
-                  <CheckCircle2 size={14} /> PROSPECT PAL 3-SENTENCE PAS (8.4% REPLY)
+                  <CheckCircle2 size={14} /> PROSPECT PAL 3-SENTENCE PAS
                 </div>
                 <p style={{ fontSize: 13, color: "#166534", lineHeight: 1.5, margin: 0, fontWeight: 500 }}>
-                  &ldquo;Saw Datadog is expanding from 4 to 14 Kubernetes clusters on AWS this quarter. Most engineering teams lose 20+ dev hours weekly wrestling with node auto-scaling drift. We cut idle cluster spend by 35% with zero agent rebuilds—open to a 2-minute benchmark?&rdquo;
+                  &ldquo;Saw Datadog is expanding from 4 to 14 Kubernetes clusters on AWS this quarter. Most engineering teams lose dev hours every week wrestling with node auto-scaling drift. We cut idle cluster spend by 35% with zero agent rebuilds—open to a 2-minute benchmark?&rdquo;
                 </p>
               </div>
             </div>

@@ -166,7 +166,7 @@ Add the following to your instance .env or container secrets:
 
 ### Template 1: Tech-Signal & Scaling Bottleneck
 - **Problem:** "Saw {{company}} is rapidly scaling {{department}} following {{funding_or_trigger}}."
-- **Agitate:** "Most growth teams at this stage lose 15+ hours weekly struggling with {{specific_pain_point}}."
+- **Agitate:** "Most growth teams at this stage lose hours every week to {{specific_pain_point}}."
 - **Solve:** "We built {{product}} to automate {{outcome}} without needing additional headcount — worth a quick 3-minute glance?"
 
 ### Template 2: Founder-to-Founder Low-Friction Hook

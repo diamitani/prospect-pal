@@ -1,3 +1,5 @@
+import { buildN8nWorkflow, buildAgentSkill, DEFAULT_EMAIL_TEMPLATE, DEFAULT_SIGNAL_SOURCE, type CompilerIntake } from "./n8n-compiler";
+
 /**
  * Backend Prospect PAL Generator
  * 
@@ -17,6 +19,12 @@ export interface GeneratorIntake {
   personas: string;
   triggers: string;
   pastedBrief?: string;
+  signalSource?: string;
+  emailTemplate?: string;
+  sendMode?: "approval" | "send";
+  approvalWebhookUrl?: string;
+  senderName?: string;
+  senderEmail?: string;
   docs?: {
     name: string;
     content: string;
@@ -138,197 +146,32 @@ export async function generateProspectPalRoutine(
 
   // Synthesize PAS Copy
   const company = mergedIntake.companyName;
-  const DRAFT_NODE = "08 Draft Queue (Human Approval Required)";
   const offer = mergedIntake.offer;
   const primaryPersona = mergedIntake.personas.split(",")[0].trim() || "Engineering Leader";
   const primaryTrigger = mergedIntake.triggers.split(",")[0].trim() || "Scaling infrastructure";
 
   const hook = `Saw ${company} is prioritizing ${primaryTrigger.toLowerCase()} this quarter.`;
-  const agitate = `Most ${primaryPersona}s we talk with waste 15+ hours weekly wrestling with unoptimized tooling drift and broken data syncs.`;
+  const agitate = `Most ${primaryPersona}s we work with still lose hours every week to manual list building, verification and follow-ups.`;
   const solution = `We built ${offer.toLowerCase()} so your team can move faster with zero manual overhead. Open to a 2-minute benchmark?`;
 
   const fullText = `Hi {{first_name}},\n\n${hook} ${agitate} ${solution}\n\nBest,\n{{sender_name}}`;
 
-  // Build n8n 9-Node Workflow Structure with selected tools
-  const workflowNodes = [
-    {
-      parameters: {
-        rule: {
-          interval: [{ field: "hours", hoursInterval: 24 }],
-        },
-      },
-      name: "01 Intake & Cron Trigger",
-      type: mergedTools.trigger === "webhook" ? "n8n-nodes-base.webhook" : "n8n-nodes-base.cron",
-      typeVersion: 1,
-      position: [250, 300],
-      notes: `Trigger mechanism: ${mergedTools.trigger.toUpperCase()}`,
-    },
-    {
-      parameters: {
-        keepOnlySet: false,
-        values: {
-          string: [
-            { name: "normalized_domain", value: "={{ $json.domain.toLowerCase().trim() }}" },
-            { name: "clean_title", value: "={{ $json.title.trim() }}" },
-          ],
-        },
-      },
-      name: "02 Data Normalizer",
-      type: "n8n-nodes-base.set",
-      typeVersion: 2,
-      position: [480, 300],
-      notes: "Sanitizes messy schemas & extracts domains",
-    },
-    {
-      parameters: {
-        operation: "get",
-        resource: "company",
-        domain: "={{ $json.normalized_domain }}",
-      },
-      name: `03 CRM Dedupe Shield (${mergedTools.crm.toUpperCase()})`,
-      type: `n8n-nodes-base.${mergedTools.crm === "twenty" ? "httpRequest" : mergedTools.crm}`,
-      typeVersion: 1,
-      position: [710, 300],
-      notes: `Queries ${mergedTools.crm} to drop active opportunities & opt-outs`,
-    },
-    {
-      parameters: {
-        resource: "contact",
-        operation: "enrich",
-        email: "={{ $json.email }}",
-      },
-      name: `04 Waterfall Contact Reveal (${mergedTools.dataTool.toUpperCase()})`,
-      type: `n8n-nodes-base.${mergedTools.dataTool === "apollo" ? "apollo" : "httpRequest"}`,
-      typeVersion: 1,
-      position: [940, 300],
-      notes: `Cascades enrichment through ${mergedTools.dataTool} with SMTP verification`,
-    },
-    {
-      parameters: {
-        model: mergedTools.aiEngine === "claude" ? "claude-3-5-sonnet" : "gpt-4o",
-        prompt: `Analyze 10-K, open job postings, and tech stack for company {{ $json.normalized_domain }}. Extract pain points for ${primaryPersona}.`,
-      },
-      name: "05 Deep Account PAS Research",
-      type: "n8n-nodes-base.openAi",
-      typeVersion: 1,
-      position: [1170, 300],
-      notes: "Scrapes telemetry & maps pain points",
-    },
-    {
-      parameters: {
-        model: mergedTools.aiEngine === "claude" ? "claude-3-5-sonnet" : "gpt-4o",
-        prompt: `Generate a 3-sentence Problem-Agitate-Solution email tailored to: Hook=${hook}, Offer=${offer}`,
-      },
-      name: "06 PAS AI Copywriter",
-      type: "n8n-nodes-base.openAi",
-      typeVersion: 1,
-      position: [1400, 300],
-      notes: "Zero generic slop · 3-sentence email draft",
-    },
-    {
-      parameters: {
-        operation: "upsert",
-        resource: "contact",
-      },
-      name: `07 CRM Contact Upsert (${mergedTools.crm.toUpperCase()})`,
-      type: `n8n-nodes-base.${mergedTools.crm === "twenty" ? "httpRequest" : mergedTools.crm}`,
-      typeVersion: 1,
-      position: [1630, 300],
-      notes: `Writes enriched lead & copy to ${mergedTools.crm}`,
-    },
-    {
-      parameters: {
-        method: "POST",
-        url: "={{ $env.PROSPECT_PAL_URL }}/api/sdr/dispatch",
-        body: "={{ { leadId: $json.lead_id, emailSubject: $json.subject, emailBody: $json.body } }}",
-        draftOnly: true,
-      },
-      name: DRAFT_NODE,
-      type: "n8n-nodes-base.httpRequest",
-      typeVersion: 1,
-      position: [1860, 300],
-      notes: `Queues a DRAFT in Prospect Pal (POST /api/sdr/dispatch → draft_queued). Never sends or enrolls. ${mergedTools.sequencer} enrollment happens only after a human approves.`,
-    },
-    {
-      parameters: {
-        channel: "#outbound-telemetry",
-        text: "={{ 'Draft queued for human approval: ' + $json.email + ' | Status: ' + $json.status }}",
-      },
-      name: `09 Review & Error Triage (${mergedTools.alertChannel.toUpperCase()})`,
-      type: `n8n-nodes-base.${mergedTools.alertChannel === "discord" ? "discord" : "slack"}`,
-      typeVersion: 1,
-      position: [2090, 300],
-      notes: `Notifies reviewers that drafts await approval & triggers self-healing on failure`,
-    },
-  ];
-
-  const workflowConnections = {
-    "01 Intake & Cron Trigger": { main: [[{ node: "02 Data Normalizer", type: "main", index: 0 }]] },
-    "02 Data Normalizer": { main: [[{ node: `03 CRM Dedupe Shield (${mergedTools.crm.toUpperCase()})`, type: "main", index: 0 }]] },
-    [`03 CRM Dedupe Shield (${mergedTools.crm.toUpperCase()})`]: { main: [[{ node: `04 Waterfall Contact Reveal (${mergedTools.dataTool.toUpperCase()})`, type: "main", index: 0 }]] },
-    [`04 Waterfall Contact Reveal (${mergedTools.dataTool.toUpperCase()})`]: { main: [[{ node: "05 Deep Account PAS Research", type: "main", index: 0 }]] },
-    "05 Deep Account PAS Research": { main: [[{ node: "06 PAS AI Copywriter", type: "main", index: 0 }]] },
-    "06 PAS AI Copywriter": { main: [[{ node: `07 CRM Contact Upsert (${mergedTools.crm.toUpperCase()})`, type: "main", index: 0 }]] },
-    [`07 CRM Contact Upsert (${mergedTools.crm.toUpperCase()})`]: { main: [[{ node: DRAFT_NODE, type: "main", index: 0 }]] },
-    [DRAFT_NODE]: { main: [[{ node: `09 Review & Error Triage (${mergedTools.alertChannel.toUpperCase()})`, type: "main", index: 0 }]] },
+  const compilerIntake: CompilerIntake = {
+    companyName: company,
+    offer,
+    icp: mergedIntake.icp,
+    personas: mergedIntake.personas,
+    triggers: mergedIntake.triggers,
+    signalSource: mergedIntake.signalSource || DEFAULT_SIGNAL_SOURCE,
+    emailTemplate: mergedIntake.emailTemplate || DEFAULT_EMAIL_TEMPLATE,
+    sendMode: mergedIntake.sendMode === "send" ? "send" : "approval",
+    approvalWebhookUrl: mergedIntake.approvalWebhookUrl,
+    senderName: mergedIntake.senderName,
+    senderEmail: mergedIntake.senderEmail,
   };
+  const n8nWorkflowJson = buildN8nWorkflow(compilerIntake);
 
-  const n8nWorkflowJson = {
-    name: `Prospect PAL — ${company} Outbound Pipeline`,
-    nodes: workflowNodes,
-    connections: workflowConnections,
-    active: false,
-    settings: {
-      executionOrder: "v1",
-      saveManualExecutions: true,
-      saveExecutionProgress: true,
-    },
-    meta: {
-      guardrails: ROUTINE_GUARDRAILS,
-      approvalPolicy: mergedTools.approvalPolicy,
-      generator: "Prospect PAL v2.4",
-      campaignId,
-      createdAt: now,
-    },
-  };
-
-  // Generate Agent SKILL.md
-  const agentSkillMd = `# Prospect PAL Agent: ${company} Autonomous Outbound Routine
-**Campaign ID:** \`${campaignId}\`  
-**Generated:** \`${now}\`  
-**Governing Standard:** Site Empire OS · 5-Pillar Architecture  
-
-## Campaign Intelligence
-- **Company:** ${company}
-- **Core Offer:** ${offer}
-- **Target ICP:** ${mergedIntake.icp}
-- **Primary Personas:** ${mergedIntake.personas}
-- **Buying Signals / Triggers:** ${mergedIntake.triggers}
-
-## Selected Tool Stack
-- **Trigger:** \`${mergedTools.trigger}\`
-- **CRM Shield:** \`${mergedTools.crm}\` (Zero Collision Guarantee)
-- **Data Reveal:** \`${mergedTools.dataTool}\`
-- **AI Engine:** \`${mergedTools.aiEngine}\`
-- **Outreach Sequencer:** \`${mergedTools.sequencer}\`
-- **Alert Channel:** \`${mergedTools.alertChannel}\`
-- **Approval Policy:** \`${mergedTools.approvalPolicy}\` (draft-only, never auto-send or auto-enroll${policyOverridden ? "; requested auto was overridden to human approval" : ""})
-
-## 3-Sentence PAS Messaging Directive
-\`\`\`
-Hook: ${hook}
-Agitate: ${agitate}
-Solution: ${solution}
-\`\`\`
-
-## Safety & Governance
-1. **Never pitch existing active accounts:** Verify against ${mergedTools.crm} before contact reveal.
-2. **Never send generic AI clichés:** Respect the 3-sentence PAS rule.
-3. **Domain reputation shield:** Maintain deliverability > 94% with SMTP verification.
-4. **Draft-only:** Never auto-send and never auto-enroll. Every message is queued as a draft and requires explicit human approval before any sequencer enrollment.
-5. **Suppression list:** Skip any email or domain on the Prospect Pal suppression list and any lead already found in a prior run.
-${docContext ? `\n## Ingested Playbook & Collateral\n${docContext.slice(0, 1500)}...` : ""}
-`;
+  const agentSkillMd = buildAgentSkill(compilerIntake);
 
   const routineInstructions = `Prospect PAL Routine for ${company}:
 1. Run Node 01 daily at 09:00 AM to fetch new candidates matching ICP: "${mergedIntake.icp}".

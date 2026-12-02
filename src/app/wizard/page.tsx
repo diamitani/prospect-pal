@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import type { GeneratorIntake, SectionToolSelection, GeneratedRoutineResult } from "@/lib/prospect-pal-generator";
 import { DEFAULT_INTAKE, DEFAULT_TOOL_SELECTION } from "@/lib/prospect-pal-generator";
+import { buildN8nWorkflow, buildAgentSkill, DEFAULT_EMAIL_TEMPLATE, DEFAULT_SIGNAL_SOURCE, type CompilerIntake } from "@/lib/n8n-compiler";
 
 const STEPS_META: WizardStepMeta[] = [
   { number: 1, title: "Intake & ICP Build-out", shortLabel: "1. Intake" },
@@ -48,6 +49,9 @@ export default function WizardPage() {
   const [personas, setPersonas] = useState<string>("VP of Engineering, Head of Infrastructure, DevOps Lead");
   const [triggers, setTriggers] = useState<string>("Hiring DevOps engineers, scaling multi-region clusters, AWS cloud cost spike");
   const [pastedBrief, setPastedBrief] = useState<string>("");
+  const [signalSource, setSignalSource] = useState<string>(DEFAULT_SIGNAL_SOURCE);
+  const [emailTemplate, setEmailTemplate] = useState<string>(DEFAULT_EMAIL_TEMPLATE);
+  const [sendMode, setSendMode] = useState<"approval" | "send">("approval");
 
   // Step 2: Uploaded Docs State
   const [uploadedDocs, setUploadedDocs] = useState<{ name: string; size: string; content: string }[]>([
@@ -149,6 +153,9 @@ export default function WizardPage() {
         personas: personas || DEFAULT_INTAKE.personas,
         triggers: triggers || DEFAULT_INTAKE.triggers,
         pastedBrief: intakeMode === "paste" ? pastedBrief : undefined,
+        signalSource,
+        emailTemplate,
+        sendMode,
         docs: uploadedDocs.map((d) => ({ name: d.name, content: d.content })),
       };
 
@@ -167,58 +174,57 @@ export default function WizardPage() {
       }
     } catch (err) {
       console.warn("Using fallback local generator:", err);
-      // Construct robust fallback so user is NEVER blocked
-      const primaryPersona = personas.split(",")[0] || "Executive";
+      // Client-side compile: same real deliverables as the backend, no login needed.
+      const primaryPersona = personas.split(",")[0]?.trim() || "Executive";
+      const compilerIntake: CompilerIntake = {
+        companyName,
+        offer,
+        icp,
+        personas,
+        triggers,
+        signalSource,
+        emailTemplate,
+        sendMode,
+      };
       setGenerationOutput({
         campaignId: `pal_${Date.now().toString(36)}`,
         createdAt: new Date().toISOString(),
         strategyDossier: {
-          summary: `Autonomous GTM engine targeting ${personas} at ${icp}.`,
+          summary: `Outbound routine targeting ${personas} at ${icp}.`,
           icpTarget: icp,
           decisionMakers: personas.split(",").map((p) => p.trim()),
           buyingTriggers: triggers.split(",").map((t) => t.trim()),
           messagingAngles: [
-            `Operational efficiency via ${offer}`,
-            `Eliminating manual drudgery for ${primaryPersona}`,
+            `Your own template, personalized per lead`,
+            `One real first line per ${primaryPersona}, from their signal`,
           ],
           shieldRules: [
-            `Exclude accounts with active deals in ${tools.crm}`,
-            `Exclude contacts contacted within past 90 days`,
-            `Drop invalid MX or non-deliverable SMTP responses`,
+            `Skip any lead already sent (log is the source of truth)`,
+            `Skip suppressed emails and domains`,
+            `Nothing sends without approval in draft mode`,
           ],
         },
         pasCopy: {
           subjectVariants: [
-            `Quick question re: ${primaryPersona} at {{company}}`,
-            `${companyName} & {{company}} · ${triggers.split(",")[0]?.trim() || "Roadmap"}`,
+            `how I build outbound automations`,
+            `${companyName} & {{company}}`,
           ],
           emailBody: {
-            hook: `Saw ${companyName} is prioritizing ${triggers.split(",")[0]?.toLowerCase() || "growth"} this quarter.`,
-            agitate: `Most ${primaryPersona}s we talk with waste 15+ hours weekly wrestling with unoptimized tooling drift and broken data syncs.`,
-            solution: `We built ${offer.toLowerCase()} so your team can move faster with zero manual overhead. Open to a 2-minute benchmark?`,
-            fullText: `Hi {{first_name}},\n\nSaw ${companyName} is prioritizing ${triggers.split(",")[0]?.toLowerCase() || "growth"} this quarter. Most ${primaryPersona}s we talk with waste 15+ hours weekly wrestling with unoptimized tooling drift and broken data syncs. We built ${offer.toLowerCase()} so your team can move faster with zero manual overhead. Open to a 2-minute benchmark?\n\nBest,\n{{sender_name}}`,
+            hook: `Your template opens with one researched first line per lead.`,
+            agitate: ``,
+            solution: offer,
+            fullText: emailTemplate,
           },
           followUp: {
             day: 3,
-            body: `Hi {{first_name}},\n\nWanted to float this to the top of your inbox in case this is top of mind this quarter. Would a 1-page breakdown of how we achieved this for similar teams be helpful?\n\nBest,\n{{sender_name}}`,
+            body: `Hi {{first}},\n\nFloating this back to the top of your inbox in case it got buried.\n\nAll the best,\n{{sender_name}}`,
           },
         },
-        n8nWorkflowJson: {
-          name: `Prospect PAL — ${companyName} Outbound Pipeline`,
-          nodes: [
-            { name: "01 Intake & Cron Trigger", type: "n8n-nodes-base.cron" },
-            { name: "02 Data Normalizer", type: "n8n-nodes-base.set" },
-            { name: `03 CRM Dedupe Shield (${tools.crm.toUpperCase()})`, type: "n8n-nodes-base.httpRequest" },
-            { name: `04 Waterfall Contact Reveal (${tools.dataTool.toUpperCase()})`, type: "n8n-nodes-base.apollo" },
-            { name: "05 Deep Account PAS Research", type: "n8n-nodes-base.openAi" },
-            { name: "06 PAS AI Copywriter", type: "n8n-nodes-base.openAi" },
-            { name: `07 CRM Contact Upsert (${tools.crm.toUpperCase()})`, type: "n8n-nodes-base.httpRequest" },
-            { name: "08 Draft Queue (Human Approval Required)", type: "n8n-nodes-base.httpRequest" },
-            { name: `09 Review & Error Triage (${tools.alertChannel.toUpperCase()})`, type: "n8n-nodes-base.slack" },
-          ],
-        },
-        agentSkillMd: `# Prospect PAL Agent: ${companyName} Outbound Routine\n\nTarget ICP: ${icp}\nPersonas: ${personas}\nCRM Shield: ${tools.crm}\nDeliverability Target: >94%\n\nPAS Hook: Saw ${companyName} is prioritizing ${triggers.split(",")[0]}.\nPAS Agitate: Most ${primaryPersona}s lose 15+ hours weekly.\nPAS Solution: We built ${offer}. Open to a 2-minute benchmark?`,
-        routineInstructions: `Run daily at 09:00 AM. Check ${tools.crm} for deal collisions. Run waterfall reveal via ${tools.dataTool}. Queue drafts for human approval; enroll to ${tools.sequencer} only after approval (never auto-send).`,
+        n8nWorkflowJson: buildN8nWorkflow(compilerIntake),
+        agentSkillMd: buildAgentSkill(compilerIntake),
+        routineInstructions: sendMode === "send"
+          ? `Import the workflow into n8n, connect your OpenAI and Resend credentials, point Fetch Leads at your lead list, then activate. It sends once a day from your template and logs every send.`
+          : `Import the workflow into n8n, connect your OpenAI credential, set APPROVAL_WEBHOOK_URL to your review endpoint, then activate. Every email waits for your approval before anything sends.`,
       });
     } finally {
       setIsGenerating(false);
@@ -493,6 +499,79 @@ export default function WizardPage() {
                     outline: "none",
                   }}
                 />
+              </div>
+
+              {/* Signal Source */}
+              <div>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#14142D", marginBottom: 6 }}>
+                  Lead Signal Source (URL)
+                </label>
+                <input
+                  type="text"
+                  value={signalSource}
+                  onChange={(e) => setSignalSource(e.target.value)}
+                  placeholder="CSV export URL or API that returns your daily leads"
+                  style={{
+                    width: "100%",
+                    padding: "10px 14px",
+                    borderRadius: "8px",
+                    border: "1px solid rgba(20, 20, 45, 0.15)",
+                    fontSize: 14,
+                    outline: "none",
+                  }}
+                />
+                <p style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>
+                  The compiled workflow pulls leads from this URL every day.
+                </p>
+              </div>
+
+              {/* Email Template */}
+              <div>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#14142D", marginBottom: 6 }}>
+                  Your Email Template
+                </label>
+                <textarea
+                  value={emailTemplate}
+                  onChange={(e) => setEmailTemplate(e.target.value)}
+                  rows={8}
+                  placeholder="Hi {{first}}, ..."
+                  style={{
+                    width: "100%",
+                    padding: "12px 14px",
+                    borderRadius: "8px",
+                    border: "1px solid rgba(20, 20, 45, 0.15)",
+                    fontSize: 14,
+                    lineHeight: 1.5,
+                    outline: "none",
+                    fontFamily: "var(--font-sans, system-ui)",
+                  }}
+                />
+                <p style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>
+                  Your words, not generated copy. Placeholders: {"{{first}}"}, {"{{company}}"}, {"{{first_line}}"}, {"{{sender_name}}"}, {"{{calendar_link}}"}.
+                </p>
+              </div>
+
+              {/* Send Mode */}
+              <div>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#14142D", marginBottom: 6 }}>
+                  Send Mode
+                </label>
+                <select
+                  value={sendMode}
+                  onChange={(e) => setSendMode(e.target.value as "approval" | "send")}
+                  style={{
+                    width: "100%",
+                    padding: "10px 14px",
+                    borderRadius: "8px",
+                    border: "1px solid rgba(20, 20, 45, 0.15)",
+                    fontSize: 14,
+                    outline: "none",
+                    background: "#fff",
+                  }}
+                >
+                  <option value="approval">Draft queue - a human approves every email before it sends</option>
+                  <option value="send">Live send via Resend (your verified domain)</option>
+                </select>
               </div>
             </div>
           ) : (
