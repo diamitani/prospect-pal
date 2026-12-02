@@ -1,0 +1,1 @@
+[{"id":"1","name":"OpenAI API key","type":"httpHeaderAuth","data":{"name":"Authorization","value":"Bearer sk-dummy-for-dryrun"}}]
