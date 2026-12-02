@@ -29,6 +29,8 @@ export interface CompilerIntake {
   /** Sender identity for live sends. */
   senderName?: string;
   senderEmail?: string;
+  /** Tools the user already connected in the wizard (Composio app slug -> connected). */
+  connections?: Record<string, boolean>;
 }
 
 export const DEFAULT_EMAIL_TEMPLATE = `Hi {{first}},
@@ -224,6 +226,9 @@ export function buildN8nWorkflow(intake: CompilerIntake): Record<string, unknown
       createdAt: now,
       sendMode: intake.sendMode,
       guardrails: { humanApprovalRequired: intake.sendMode !== "send" },
+      connectedTools: Object.entries(intake.connections || {})
+        .filter(([, v]) => v)
+        .map(([k]) => k),
     },
   };
 }
@@ -254,6 +259,19 @@ ${intake.emailTemplate}
 - Offer: ${intake.offer}
 - ICP: ${intake.icp}
 - Personas: ${intake.personas}
+
+## Tool connections
+${(() => {
+  const conn = intake.connections || {};
+  const connected = Object.entries(conn).filter(([, v]) => v).map(([k]) => k);
+  const missing = Object.entries(conn).filter(([, v]) => !v).map(([k]) => k);
+  const lines: string[] = [];
+  if (connected.length) lines.push(`Connected in the wizard: ${connected.join(", ")}. The in-app agent runtime uses these directly.`);
+  if (missing.length) lines.push(`Not connected yet: ${missing.join(", ")}. The n8n workflow still runs - add each tool's own credential in n8n (node notes say which).`);
+  if (!connected.length && !missing.length) lines.push("No tools connected in the wizard. The n8n workflow runs on its own credentials - each node note names the one it needs.");
+  lines.push("Credential setup in n8n: OpenAI node needs an OpenAI API key (header auth). " + (intake.sendMode === "send" ? "The Resend node needs a Resend API key and a verified sender domain." : "The approval node needs your APPROVAL_WEBHOOK_URL (any endpoint that accepts a POST, e.g. a Slack/Discord webhook or your own review app)."));
+  return lines.join("\n");
+})()}
 
 ## Guardrails
 - Never email a lead twice: the log is the source of truth.

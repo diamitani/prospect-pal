@@ -25,6 +25,7 @@ export interface GeneratorIntake {
   approvalWebhookUrl?: string;
   senderName?: string;
   senderEmail?: string;
+  connections?: Record<string, boolean>;
   docs?: {
     name: string;
     content: string;
@@ -168,6 +169,7 @@ export async function generateProspectPalRoutine(
     approvalWebhookUrl: mergedIntake.approvalWebhookUrl,
     senderName: mergedIntake.senderName,
     senderEmail: mergedIntake.senderEmail,
+    connections: mergedIntake.connections,
   };
   const n8nWorkflowJson = buildN8nWorkflow(compilerIntake);
 
