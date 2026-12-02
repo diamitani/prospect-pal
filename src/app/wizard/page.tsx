@@ -52,6 +52,8 @@ export default function WizardPage() {
   const [signalSource, setSignalSource] = useState<string>(DEFAULT_SIGNAL_SOURCE);
   const [emailTemplate, setEmailTemplate] = useState<string>(DEFAULT_EMAIL_TEMPLATE);
   const [sendMode, setSendMode] = useState<"approval" | "send">("approval");
+  const [connections, setConnections] = useState<Record<string, boolean>>({});
+  const [connectingApp, setConnectingApp] = useState<string | null>(null);
 
   // Step 2: Uploaded Docs State
   const [uploadedDocs, setUploadedDocs] = useState<{ name: string; size: string; content: string }[]>([
@@ -143,6 +145,68 @@ export default function WizardPage() {
   };
 
   // Trigger Backend Generation
+  // Stable per-browser Composio entity id (no login needed)
+  const getEntityId = (): string => {
+    if (typeof window === "undefined") return "anon";
+    let id = window.localStorage.getItem("pp_entity");
+    if (!id) {
+      id = `pp_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+      window.localStorage.setItem("pp_entity", id);
+    }
+    return id;
+  };
+
+  // Which of the selected tools Composio can connect for you
+  const COMPOSIO_SUPPORTED: Record<string, string> = {
+    hubspot: "HubSpot", salesforce: "Salesforce", pipedrive: "Pipedrive", attio: "Attio",
+    apollo: "Apollo", slack: "Slack", discord: "Discord", gmail: "Gmail",
+  };
+  const selectedComposioApps = (): string[] => {
+    const apps: string[] = [];
+    if (COMPOSIO_SUPPORTED[tools.crm]) apps.push(tools.crm);
+    if (COMPOSIO_SUPPORTED[tools.dataTool]) apps.push(tools.dataTool);
+    if (COMPOSIO_SUPPORTED[tools.alertChannel]) apps.push(tools.alertChannel);
+    apps.push("gmail"); // email sending fallback, always offered
+    return [...new Set(apps)];
+  };
+
+  const refreshConnections = async () => {
+    try {
+      const apps = selectedComposioApps();
+      const res = await fetch(`/api/composio/status?entity=${getEntityId()}&apps=${apps.join(",")}`);
+      const json = await res.json();
+      if (json.success && json.data) {
+        const map: Record<string, boolean> = {};
+        for (const [k, v] of Object.entries(json.data as Record<string, { connected: boolean }>)) {
+          map[k] = !!v.connected;
+        }
+        setConnections(map);
+      }
+    } catch { /* status panel is optional */ }
+  };
+
+  const handleConnectApp = async (app: string) => {
+    setConnectingApp(app);
+    try {
+      const res = await fetch("/api/composio/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity: getEntityId(), app }),
+      });
+      const json = await res.json();
+      if (json.redirectUrl) {
+        window.open(json.redirectUrl, "_blank", "width=600,height=700");
+        setTimeout(refreshConnections, 5000);
+      } else {
+        alert(`Composio cannot auto-connect ${COMPOSIO_SUPPORTED[app] || app}. The downloaded workflow includes setup instructions instead.`);
+      }
+    } catch {
+      alert("Connect failed - the downloaded workflow includes setup instructions instead.");
+    } finally {
+      setConnectingApp(null);
+    }
+  };
+
   const triggerGeneration = async () => {
     setIsGenerating(true);
     try {
@@ -156,6 +220,7 @@ export default function WizardPage() {
         signalSource,
         emailTemplate,
         sendMode,
+        connections,
         docs: uploadedDocs.map((d) => ({ name: d.name, content: d.content })),
       };
 
@@ -185,6 +250,7 @@ export default function WizardPage() {
         signalSource,
         emailTemplate,
         sendMode,
+        connections,
       };
       setGenerationOutput({
         campaignId: `pal_${Date.now().toString(36)}`,
@@ -745,6 +811,36 @@ export default function WizardPage() {
           ───────────────────────────────────────────────────────────── */}
       {currentStep === 3 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+          {/* Connect your tools via Composio (optional) */}
+          <div style={{ background: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: 12, padding: "16px 18px" }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "#0C4A6E", marginBottom: 4 }}>
+              Connect your tools (optional)
+            </div>
+            <div style={{ fontSize: 12, color: "#475569", marginBottom: 10 }}>
+              One click per tool via Composio. Connected tools pre-configure your download; anything not connected ships with plain setup instructions instead.
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {selectedComposioApps().map((app) => (
+                <div key={app} style={{ display: "flex", alignItems: "center", gap: 6, background: "#fff", border: "1px solid #E2E8F0", borderRadius: 8, padding: "6px 10px" }}>
+                  <span style={{ fontSize: 13, color: "#14142D" }}>{COMPOSIO_SUPPORTED[app]}</span>
+                  {connections[app] ? (
+                    <span style={{ fontSize: 12, fontWeight: 700, color: "#16A34A" }}>Connected</span>
+                  ) : (
+                    <button
+                      onClick={() => handleConnectApp(app)}
+                      disabled={connectingApp === app}
+                      style={{ fontSize: 12, fontWeight: 700, color: "#2563EB", background: "none", border: "none", cursor: "pointer", padding: 0 }}
+                    >
+                      {connectingApp === app ? "Opening..." : "Connect"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button onClick={refreshConnections} style={{ marginTop: 8, fontSize: 12, color: "#64748B", background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline" }}>
+              Refresh connection status
+            </button>
+          </div>
           {/* Section 1: Trigger & Ingest */}
           <div>
             <div style={{ fontSize: 13, fontWeight: 700, color: "#2563EB", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4, fontFamily: "var(--font-mono, monospace)" }}>
