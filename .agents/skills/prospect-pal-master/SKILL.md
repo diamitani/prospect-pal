@@ -512,3 +512,37 @@ Agent:
 
 - **v2.0.0**: Multi-agent architecture, MCP support, Make.com integration
 - **v1.0.0**: Initial PAL pipeline, n8n workflow generation, email framework
+
+## Inputs
+
+- Plain-English ICP brief (required): company name/background/product, campaign title, campaign ICP (industries, size, signals), buyer persona (titles, seniority, departments), target signals (trigger events, pain points)
+- Tool stack: lead source (Apollo, LinkedIn, CSV, HubSpot stage, manual) · enrichment waterfall (Clay, Hunter, Clearbit, Apollo Enrich) · CRM (HubSpot, Salesforce, Attio, Pipedrive, none) · sequencer (Smartlead, Amplemarket, Instantly, Lemlist, HubSpot Sequences) · options (approval gate, Slack notifications)
+- Automation platform: n8n (primary, self-hosted or cloud) | Make.com | custom MCPs
+- Or webhook intake: `POST /webhook/prospect-pal/intake` with the campaign fields
+
+## Outputs
+
+- A complete campaign package: campaign overview document (company profile, ICP, buyer persona, tool stack) · production-ready n8n workflow JSON (nodes configured, credential placeholders, canvas positions, connections) · build prompts (change lead source, add enrichment, adjust ICP) · PAS email framework (3 subject variants, multi-touch sequence, personalization variable map, guardrails) · deploy guide (import → credentials → schedule → test → go-live checklist) · skill definition (`.skill.md` with the ICP encoded)
+- Orchestrator API: start, webhook trigger, status, per-step execution, resume
+- Support commands: ‘generate workflow’, ‘write emails’, ‘analyze execution’, ‘edit workflow’
+- Format: package + dashboard workspace (intake wizard, campaign workspace, agents panel)
+
+## Example
+
+‘Outbound for my SaaS that automates prospecting — VP Sales at mid-market B2B (100–500) US’ → intake wizard: company info, campaign definition, ICP, buyer persona, target signals → tool stack: Apollo → Clay/Hunter enrichment → HubSpot CRM → Smartlead sequencer → generate: ICP profile, workflow JSON (Trigger → CRM Check → Filter → Enrich → AI Research → AI Email → [Approval] → Sequencer → CRM Sync), PAS emails (3 subject variants, Day 0/3/7/14), deploy guide → orchestrator: `POST /api/automation/start`, webhook-triggered 11-step pipeline with status polling and resume. Customization: ‘swap Apollo for LinkedIn Sales Nav + add ZoomInfo’ → reload JSON, replace node, add enrich node, update connections.
+
+## Errors & edge cases
+
+- **401 Unauthorized** → invalid/expired API key: refresh credentials.
+- **429 Rate Limited** → too many requests: add a delay node, reduce batch size.
+- **500 Server Error** → upstream API issue: retry with backoff.
+- **Timeout** → slow response: increase timeout or add a webhook.
+- **Data Missing** → empty field: add null checks and fallbacks.
+- **Failed orchestrator run** → resume from failure: `POST /api/automation/{workflowId}/resume` (no full restart needed).
+- Email compliance: CAN-SPAM templates, unsubscribe links required, opt-out honored; GDPR/CCPA deletion/portability supported; API keys in environment variables, never logged.
+
+## Reference Library
+
+- `references/dashboard-components.md` — dashboard layout and intake-wizard component patterns (Prospect PAL client portal build specs).
+- `references/onboarding-flow.md` — intake wizard step-by-step field spec for campaign setup.
+- `references/marketing-site.md` — marketing site content/structure reference.

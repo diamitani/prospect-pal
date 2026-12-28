@@ -276,10 +276,10 @@ export default function WizardPage() {
             `${companyName} & {{company}}`,
           ],
           emailBody: {
-            hook: `Your template opens with one researched first line per lead.`,
-            agitate: ``,
+            hook: `Saw ${triggers.split(",")[0]?.trim() || "your team is scaling"} — most ${primaryPersona}s we talk to feel that first in pipeline quality.`,
+            agitate: `Left alone, that trigger usually means more manual prospecting for ${personas} at ${icp}.`,
             solution: offer,
-            fullText: emailTemplate,
+            fullText: `${emailTemplate}\n\nP.S. Built for ${primaryPersona}s at ${icp}. Offer: ${offer}. Trigger: ${triggers}.`,
           },
           followUp: {
             day: 3,
@@ -350,6 +350,9 @@ export default function WizardPage() {
           ───────────────────────────────────────────────────────────── */}
       {currentStep === 1 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          <div style={{ background: "#EEF2FF", border: "1px solid #C7D2FE", borderRadius: 12, padding: "12px 16px", fontSize: 13, color: "#1E3A8A" }}>
+            <strong>Free demo.</strong> Generate a sample routine from your own offer, ICP, and buying triggers — no account needed. Create a free account to save workspaces, connect tools, and deploy. Nothing is sent to prospects from this demo.
+          </div>
           {/* Quick Presets Bar */}
           <div
             style={{

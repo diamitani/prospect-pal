@@ -1855,7 +1855,7 @@ export default function HomePage() {
             Watch the Agent compile in real time.
           </h2>
           <p style={{ fontSize: 16, color: "#58718A", maxWidth: "600px", margin: "0 auto" }}>
-            Select an ICP below or enter your offer to see how Prospect PAL synthesizes personas, rules, and copy in 3 seconds.
+            Pick a sample ICP below to see how Prospect PAL synthesizes personas, rules, and copy. To run it on your own offer, open the free wizard demo.
           </p>
         </div>
 
@@ -2285,7 +2285,7 @@ export default function HomePage() {
 
             <div style={{ marginTop: 32 }}>
               <Link
-                href="/checkout?plan=pro"
+                href={`/checkout?plan=pro&interval=${billingPeriod}`}
                 style={{
                   background: "#2563EB",
                   color: "#FFFFFF",
@@ -2352,7 +2352,7 @@ export default function HomePage() {
 
             <div style={{ marginTop: 32 }}>
               <Link
-                href="/checkout?plan=agency"
+                href={`/checkout?plan=agency&interval=${billingPeriod}`}
                 style={{
                   background: "#14142D",
                   color: "#FFFFFF",
@@ -2706,8 +2706,8 @@ export default function HomePage() {
             <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
               <span style={{ color: "#58718A" }}>100% BYOK Isolation</span>
               <span style={{ color: "#58718A" }}>Zero Data Storage</span>
-              <span style={{ color: "#58718A" }}>Terms of Service</span>
-              <span style={{ color: "#58718A" }}>Privacy Policy</span>
+              <Link href="/terms" style={{ color: "#58718A", textDecoration: "none" }}>Terms of Service</Link>
+              <Link href="/privacy" style={{ color: "#58718A", textDecoration: "none" }}>Privacy Policy</Link>
             </div>
           </div>
         </div>

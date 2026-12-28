@@ -504,3 +504,29 @@ Agent:
 3. Generate complete n8n JSON
 4. Output: Production-ready workflow file
 ```
+
+## Inputs
+
+- Campaign configuration (required): lead source — Apollo search | CSV upload | HubSpot stage (drives the trigger: schedule | webhook | manual)
+- Enrichment chain — Clay, Hunter, ZoomInfo (order matters: enrich before AI research/email)
+- CRM — HubSpot dedup check + contact creation
+- Sequencer — Smartlead, Amplemarket, Instantly, Lemlist
+- Approval requirements — IF approval gate and/or Slack approval message in the chain
+
+## Outputs
+
+- A complete, production-ready n8n workflow JSON: nodes selected from the library and configured, connections mapped on the standard pipeline, credential placeholders in place
+- Build prompts for regenerating or adjusting (change lead source, add enrichment, modify email framework, adjust ICP filters)
+- Format: importable workflow file + configuration options (lead-source variants, enrichment chains, sequencer options)
+
+## Example
+
+‘Generate an n8n workflow: Apollo leads, Clay enrichment, Smartlead outreach, HubSpot dedup, Slack approval’ → select nodes: schedule_trigger, apollo_search, hubspot_check, dedup_filter, clay_enrich, ai_research, ai_email, approval_gate, slack_approval, smartlead_enroll, hubspot_create → build connections on the standard pipeline → generate the complete n8n JSON (credential placeholders included) → production-ready workflow file.
+
+## Errors & edge cases
+
+- **Credential placeholders unfilled** → the generated JSON imports but won't run: configure every credential before activating.
+- **Dedup filter misconfigured** → duplicate outreach: the HubSpot Check + Dedup Filter must sit before enrichment in the pipeline.
+- **Approval gate skipped** → unapproved sends: keep the IF approval gate and Slack approval message in the chain when human review is required.
+- **Wrong lead-source variant** → wrong nodes: match the trigger to the source (Schedule Trigger for Apollo search, Webhook for Clay pushes, CSV Trigger for uploads) — see the lead-source variants.
+- **Enrichment chain mis-ordered** → poor data quality: enrich before AI research and email writing, never after.

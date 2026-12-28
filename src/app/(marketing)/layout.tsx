@@ -2,11 +2,11 @@ import "../globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Prospect PAL — Autonomous Outbound & GTM Agent Engine",
+  title: "Prospect PAL by Salesgency — Autonomous Outbound & GTM Agent Engine",
   description: "Turn any ICP brief into a 5-pillar, zero-collision outbound engine in 3 seconds. Verified leads, deep company research, personalized PAS copy, and live CRM shields.",
   keywords: ["outbound automation", "sales automation", "GTM engine", "n8n", "Twenty CRM", "HubSpot", "cold email", "AI agent", "CRM shield", "PAS copywriting"],
   openGraph: {
-    title: "Prospect PAL — Autonomous Outbound & GTM Agent Engine",
+    title: "Prospect PAL by Salesgency — Autonomous Outbound & GTM Agent Engine",
     description: "Turn any ICP brief into a 5-pillar, zero-collision outbound engine in 3 seconds. Verified leads, deep company research, personalized PAS copy, and live CRM shields.",
     type: "website",
   },

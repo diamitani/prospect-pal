@@ -109,7 +109,7 @@ const GUIDED_PROMPTS: Record<
     badge: "Prompt 01 - Start Here",
     title: "Install the template step by step",
     file: "prompts/01-setup-prompt.md",
-    downloadHref: "/pae-package/prompts/01-setup-prompt.md",
+    downloadHref: "/api/downloads/pae/prompts/01-setup-prompt.md",
     summary:
       "Paste into Claude, ChatGPT, Gemini, or your n8n engineer agent after attaching the template files. Guides you one numbered step at a time in safe mode.",
     text: `You are my n8n engineer and setup guide. I am a beginner. Use plain words and give me one numbered step at a time. Wait for me to say "done" before the next step.
@@ -148,7 +148,7 @@ F. Run it once by hand with Execute workflow. Read the final report to me in pla
     badge: "Prompt 02 - Verify Skills",
     title: "Upload the 8 skills & run the 5-question verification test",
     file: "prompts/02-upload-skills.md",
-    downloadHref: "/pae-package/prompts/02-upload-skills.md",
+    downloadHref: "/api/downloads/pae/prompts/02-upload-skills.md",
     summary:
       "After uploading skills-zips/ into Claude, Claude Code (~/.claude/skills/), Cursor, or Antigravity, paste this prompt to verify the skills loaded.",
     text: `Without opening any file, tell me:
@@ -163,7 +163,7 @@ If you cannot answer, tell me which skill did not load.`,
     badge: "Prompt 03 - Customize",
     title: "Combine the template with your own skills and tools",
     file: "prompts/03-make-it-yours.md",
-    downloadHref: "/pae-package/prompts/03-make-it-yours.md",
+    downloadHref: "/api/downloads/pae/prompts/03-make-it-yours.md",
     summary:
       "Blends the 6-step template with your own CRM, contact data tool, email verifier, sequencer, and brand voice rules without weakening safety guards.",
     text: `You are my n8n engineer and GTM systems designer. Follow the rules in the skills "prospect-outreach" and "n8n-engineer-companion". Plain words. I am a beginner.
@@ -193,7 +193,7 @@ DO THIS IN ORDER, AND STOP AFTER EACH PART FOR MY YES
     badge: "Prompt 04 - Engineer Brief",
     title: "One-page handoff brief for an n8n engineer (human or AI)",
     file: "prompts/04-n8n-engineer-handoff.md",
-    downloadHref: "/pae-package/prompts/04-n8n-engineer-handoff.md",
+    downloadHref: "/api/downloads/pae/prompts/04-n8n-engineer-handoff.md",
     summary:
       "Technical handoff covering n8n 2.35.7 pinned node versions, webhook hardening (POST /webhook/pae-run, X-PAE-Key, early 202), and pre-send acceptance checklist.",
     text: `Brief for an n8n engineer (human or AI)
@@ -220,56 +220,56 @@ const SKILL_ZIPS = [
   {
     name: "Prospect Outreach (Main Skill)",
     slug: "prospect-outreach.zip",
-    href: "/pae-package/skills-zips/prospect-outreach.zip",
+    href: "/api/downloads/pae/skills-zips/prospect-outreach.zip",
     when: "Always upload first",
     desc: "Teaches your AI how all 6 steps, the Config node, and safe-mode rules work.",
   },
   {
     name: "n8n Engineer Companion (Main Skill)",
     slug: "n8n-engineer-companion.zip",
-    href: "/pae-package/skills-zips/n8n-engineer-companion.zip",
+    href: "/api/downloads/pae/skills-zips/n8n-engineer-companion.zip",
     when: "Always upload first",
     desc: "Install checklist, 8 safety rules, n8n 2.35.7 traps, and pinned node versions.",
   },
   {
     name: "Step 01: Signals & ICP",
     slug: "prospect-step-1-signals-icp.zip",
-    href: "/pae-package/skills-zips/prospect-step-1-signals-icp.zip",
+    href: "/api/downloads/pae/skills-zips/prospect-step-1-signals-icp.zip",
     when: "Defining who to target",
     desc: "Helps structure ICP criteria, signal sources, and workflow origins.",
   },
   {
     name: "Step 02: Companies",
     slug: "prospect-step-2-companies.zip",
-    href: "/pae-package/skills-zips/prospect-step-2-companies.zip",
+    href: "/api/downloads/pae/skills-zips/prospect-step-2-companies.zip",
     when: "Preparing company lists",
     desc: "Guides inline JSON/CSV lists, CRM extracts, deduplication, and AI fit scoring.",
   },
   {
     name: "Step 03: Contacts",
     slug: "prospect-step-3-contacts.zip",
-    href: "/pae-package/skills-zips/prospect-step-3-contacts.zip",
+    href: "/api/downloads/pae/skills-zips/prospect-step-3-contacts.zip",
     when: "Choosing or wiring a contact tool",
     desc: "Covers provided contacts, provider HTTP (Clay/Apollo/ZoomInfo), and syntax + MX checks.",
   },
   {
     name: "Step 04: Research",
     slug: "prospect-step-4-research.zip",
-    href: "/pae-package/skills-zips/prospect-step-4-research.zip",
+    href: "/api/downloads/pae/skills-zips/prospect-step-4-research.zip",
     when: "Tuning deep research & evidence",
     desc: "Enforces evidence-backed induced/deduced signals from company notes or research URLs.",
   },
   {
     name: "Step 05: Email Personalization",
     slug: "prospect-step-5-email.zip",
-    href: "/pae-package/skills-zips/prospect-step-5-email.zip",
+    href: "/api/downloads/pae/skills-zips/prospect-step-5-email.zip",
     when: "Tuning tone, length & CRM tokens",
     desc: "Full email vs body_only CRM token plus QA checks against fabricated claims.",
   },
   {
     name: "Step 06: Outreach Execution",
     slug: "prospect-step-6-outreach.zip",
-    href: "/pae-package/skills-zips/prospect-step-6-outreach.zip",
+    href: "/api/downloads/pae/skills-zips/prospect-step-6-outreach.zip",
     when: "Moving from drafts to live sending",
     desc: "Safe graduation from dry_run/log_only to mailbox SMTP or sequence_api.",
   },
@@ -411,12 +411,12 @@ export default function TemplatesPage() {
 
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <a
-            href="/pae-package/prospect-outreach-n8n-template.zip"
+            href="/api/downloads/pae/prospect-outreach-n8n-template.zip"
             download
             style={{ textDecoration: "none" }}
           >
             <Button variant="accent" size="sm" icon="Download">
-              Download Full Template (.zip)
+              Download Full Template (.zip) — account required
             </Button>
           </a>
         </div>
@@ -485,16 +485,16 @@ export default function TemplatesPage() {
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           <a
-            href="/pae-package/prospect-outreach-n8n-template.zip"
+            href="/api/downloads/pae/prospect-outreach-n8n-template.zip"
             download
             style={{ textDecoration: "none" }}
           >
             <Button variant="accent" size="lg" icon="Download">
-              Download Full Package (.zip)
+              Download Full Package (.zip) — account required
             </Button>
           </a>
           <a
-            href="/pae-package/workflows/pae-main.json"
+            href="/api/downloads/pae/workflows/pae-main.json"
             download="pae-main.json"
             style={{ textDecoration: "none" }}
           >
@@ -503,7 +503,7 @@ export default function TemplatesPage() {
             </Button>
           </a>
           <a
-            href="/pae-package/workflows/pae-error-alert.json"
+            href="/api/downloads/pae/workflows/pae-error-alert.json"
             download="pae-error-alert.json"
             style={{ textDecoration: "none" }}
           >

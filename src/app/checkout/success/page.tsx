@@ -5,16 +5,25 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "@/components/ds/brand/Logo";
 
-const PLAN_NAMES: Record<string, string> = {
-  diy: "Agent Blueprints Package",
-  pro: "Custom Template Agent",
-  core: "Core Autonomous SDR",
-};
+import { PLANS, resolvePlanId } from "@/lib/plans";
 
 function SuccessContent() {
   const searchParams = useSearchParams();
-  const plan = searchParams.get("plan") || "pro";
-  const planName = PLAN_NAMES[plan] || "Prospect PAL";
+  const planId = resolvePlanId(searchParams.get("plan"));
+  const plan = planId || "";
+  const planName = planId ? PLANS[planId].name : "Prospect PAL";
+  const sessionId = searchParams.get("session_id");
+  if (!sessionId) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, fontFamily: "'Inter', system-ui, sans-serif", background: "#fafafa" }}>
+        <div style={{ maxWidth: 480, textAlign: "center" }}>
+          <h1 style={{ fontSize: 28, fontWeight: 900 }}>No payment to confirm here</h1>
+          <p style={{ color: "#6B7280", lineHeight: 1.6 }}>This page confirms a completed Stripe checkout. Without a checkout session, no payment has been verified and no account change was made.</p>
+          <p><Link href="/home#pricing">View pricing</Link> · <Link href="/dashboard">Go to dashboard</Link></p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight: "100vh", background: "#fafafa", fontFamily: "'Inter', system-ui, sans-serif" }}>
@@ -51,7 +60,7 @@ function SuccessContent() {
         </h1>
 
         <p style={{ fontSize: 16, color: "#6B7280", lineHeight: 1.6, margin: "0 0 32px" }}>
-          Welcome to <strong>{planName}</strong>. Your account has been upgraded and you&apos;re ready to start building.
+          Thanks for choosing <strong>{planName}</strong>. Stripe is confirming your payment; your plan activates once the payment webhook lands (usually under a minute).
         </p>
 
         {/* Order Summary Card */}
@@ -124,7 +133,7 @@ function SuccessContent() {
         </Link>
 
         <p style={{ fontSize: 12, color: "#9CA3AF", marginTop: 20 }}>
-          A receipt has been sent to your email address.
+          Stripe emails your receipt to the address used at checkout.
         </p>
       </div>
     </div>

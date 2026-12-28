@@ -4,61 +4,15 @@ import { useState, useEffect, FormEvent, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Logo } from "@/components/ds/brand/Logo";
-
-const PLANS = {
-  diy: {
-    id: "diy",
-    name: "Agent Blueprints Package",
-    price: "$19.99",
-    priceNote: "one-time",
-    description: "Download the complete blueprint package and deploy to your own n8n instance.",
-    features: [
-      "Canonical 9-Node Workflow JSON",
-      "Agent Scaffolding (soul.md & manifest)",
-      "Full PRD, Tech Stack & Architecture Specs",
-      "3-Sentence PAS Email Copy Library",
-      ".env.template & Credential Checklist",
-      "Instant download access",
-    ],
-  },
-  pro: {
-    id: "pro",
-    name: "Custom Template Agent",
-    price: "$99",
-    priceNote: "per month",
-    description: "AI-powered campaign builder with visual canvas and multi-platform support.",
-    features: [
-      "Unlimited AI Campaign Compilations",
-      "Live Interactive Visual 9-Node Canvas",
-      "Multi-Platform (n8n, Make.com, Gumloop)",
-      "Direct Public API & Webhook Deploy",
-      "Multi-Agent Swarm Chat Harness",
-      "Tech-Signal Lead Discovery Engine",
-      "Bring Your Own Keys (BYOK)",
-    ],
-  },
-  core: {
-    id: "core",
-    name: "Core Autonomous SDR",
-    price: "$199",
-    priceNote: "per month",
-    description: "Fully autonomous SDR agent. No external automation platforms required.",
-    features: [
-      "Built-in Autonomous SDR Agent",
-      "No n8n / Make / Gumloop Setup Required",
-      "Automated 4-Layer Company Research",
-      "Personalized 3-Sentence PAS Drafts",
-      "Native Sequence Dispatch & Tracking",
-      "Direct CRM Sync (HubSpot, Salesforce)",
-      "Executive Outbound Performance Analytics",
-    ],
-  },
-};
+import { PLANS, PLAN_IDS, quotePlan, resolveInterval, resolvePlanId, checkoutHref } from "@/lib/plans";
 
 function CheckoutContent() {
   const searchParams = useSearchParams();
-  const planParam = searchParams.get("plan") || "pro";
-  const plan = PLANS[planParam as keyof typeof PLANS] || PLANS.pro;
+  const planParam = searchParams.get("plan");
+  const planId = resolvePlanId(planParam);
+  const interval = resolveInterval(searchParams.get("interval"));
+  const quote = planId ? quotePlan(planId, interval) : null;
+  const plan = quote?.plan;
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -86,7 +40,7 @@ function CheckoutContent() {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: plan.id, email, name }),
+        body: JSON.stringify({ planId, interval, email, name }),
       });
 
       const data = await res.json();
@@ -98,7 +52,7 @@ function CheckoutContent() {
       }
 
       if (data.url) {
-        window.location.href = data.url;
+        window.location.assign(data.url);
       }
     } catch {
       setError("Connection error. Please try again.");
@@ -119,6 +73,34 @@ function CheckoutContent() {
     background: "white",
     transition: "border-color 0.15s",
   };
+
+  if (!plan || !quote) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, fontFamily: "'Inter', system-ui, sans-serif", background: "#fafafa" }}>
+        <div style={{ width: "100%", maxWidth: 560, background: "white", borderRadius: 12, border: "1px solid #e5e5e0", padding: 28 }}>
+          <h1 style={{ fontSize: 22, fontWeight: 800, margin: "0 0 8px" }}>Choose a plan</h1>
+          <p style={{ fontSize: 14, color: "#6B7280", margin: "0 0 20px" }}>
+            {planParam ? `We could not find a plan called "${planParam}". ` : ""}Pick the exact plan and billing period you want — checkout will show that same plan and price.
+          </p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {PLAN_IDS.map((id) => (
+              <div key={id} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <Link href={checkoutHref(id, "monthly")} style={{ flex: 1, minWidth: 220, padding: "12px 14px", border: "1.5px solid #e5e5e0", borderRadius: 10, textDecoration: "none", color: "#111", fontSize: 14, fontWeight: 600 }}>
+                  {PLANS[id].name} — {quotePlan(id, "monthly").label}
+                </Link>
+                {id !== "diy" && (
+                  <Link href={checkoutHref(id, "annual")} style={{ padding: "12px 14px", border: "1.5px solid #e5e5e0", borderRadius: 10, textDecoration: "none", color: "#111", fontSize: 14 }}>
+                    Annual: {quotePlan(id, "annual").label}
+                  </Link>
+                )}
+              </div>
+            ))}
+          </div>
+          <p style={{ fontSize: 13, marginTop: 20 }}><Link href="/home#pricing">← Back to pricing</Link></p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", fontFamily: "'Inter', system-ui, sans-serif" }}>
@@ -200,14 +182,14 @@ function CheckoutContent() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <span style={{ fontSize: 15, fontWeight: 600, color: "#111" }}>{plan.name}</span>
               <span style={{ fontSize: 11, background: "#EEF2FF", color: "#2A41C9", padding: "3px 8px", borderRadius: 4, fontWeight: 600 }}>
-                {plan.id === "diy" ? "One-time" : "Monthly"}
+                {quote.intervalLabel}
               </span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", borderTop: "1px solid #f0f0f0", paddingTop: 12 }}>
               <span style={{ fontSize: 13, color: "#6B7280" }}>Total due today</span>
               <div style={{ textAlign: "right" }}>
-                <span style={{ fontSize: 28, fontWeight: 900, color: "#111" }}>{plan.price}</span>
-                <span style={{ fontSize: 13, color: "#6B7280", marginLeft: 4 }}>{plan.priceNote}</span>
+                <span style={{ fontSize: 28, fontWeight: 900, color: "#111" }}>{quote.priceLabel}</span>
+                <span style={{ fontSize: 13, color: "#6B7280", marginLeft: 4 }}>{quote.label}</span>
               </div>
             </div>
           </div>
@@ -286,7 +268,7 @@ function CheckoutContent() {
             </form>
 
             <p style={{ textAlign: "center", fontSize: 11, color: "#9CA3AF", marginTop: 16 }}>
-              By completing this purchase you agree to our Terms of Service.
+              By completing this purchase you agree to our <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Policy</Link>.
             </p>
           </div>
 

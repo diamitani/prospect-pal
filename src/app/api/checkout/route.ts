@@ -1,103 +1,83 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth-supabase";
-import { createClient } from "@/lib/supabase-server";
+import { quotePlan, resolveInterval, resolvePlanId } from "@/lib/plans";
 
 export const runtime = "nodejs";
 
-const PLAN_DETAILS: Record<string, { name: string; price: number; type: "one-time" | "subscription" }> = {
-  diy: {
-    name: "Prospect PAL — Agent Package ($19.99 One-Time)",
-    price: 1999, // $19.99 in cents
-    type: "one-time",
-  },
-  pro: {
-    name: "Prospect PAL — Custom Template Agent ($99/mo Pro)",
-    price: 9900, // $99.00 in cents
-    type: "subscription",
-  },
-  core: {
-    name: "Prospect PAL — Core Autonomous SDR ($199/mo)",
-    price: 19900, // $199.00 in cents
-    type: "subscription",
-  },
-};
-
+/**
+ * Checkout must charge exactly the plan/interval the customer selected
+ * (see src/lib/plans.ts). Unknown plans are rejected, never remapped to
+ * a default paid plan. When Stripe is not configured we say so honestly
+ * (503) instead of faking a successful purchase.
+ */
 export async function POST(req: NextRequest) {
   try {
-    const { planId = "pro", email, returnUrl } = await req.json();
+    const { planId, interval, email } = await req.json().catch(() => ({}));
+    const resolved = resolvePlanId(planId);
+    if (!resolved) {
+      return NextResponse.json(
+        {
+          error:
+            "Unknown plan. Choose DIY Skill Package ($19.99 one-time), Team Pro ($99/mo or $79/mo billed annually), or Scale & Agency ($199/mo or $159/mo billed annually).",
+        },
+        { status: 400 }
+      );
+    }
+    const quote = quotePlan(resolved, resolveInterval(interval));
     const session = await getSession().catch(() => null);
+    const userEmail = email || session?.email;
+    const origin =
+      req.nextUrl.origin ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      "https://prospect.salesgency.com";
 
-    const targetPlan = PLAN_DETAILS[planId] || PLAN_DETAILS.pro;
-    const userEmail = email || session?.email || "customer@prospectpal.ai";
-    const origin = req.nextUrl.origin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    if (!process.env.STRIPE_SECRET_KEY) {
+      return NextResponse.json(
+        {
+          error: `Online checkout for ${quote.plan.name} (${quote.label}) is not configured yet, so no payment was taken. Email support@prospectpal.ai to reserve this plan and we will send a payment link.`,
+          code: "checkout_not_configured",
+          plan: resolved,
+          interval: quote.interval,
+          amountCents: quote.amountCents,
+        },
+        { status: 503 }
+      );
+    }
 
-    // 1. If Stripe API Key is configured in environment, create live Stripe Checkout Session
-    if (process.env.STRIPE_SECRET_KEY) {
-      try {
-        const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
-        const sessionConfig: Record<string, unknown> = {
-          payment_method_types: ["card"],
-          customer_email: userEmail,
-          line_items: [
-            {
-              price_data: {
-                currency: "usd",
-                product_data: {
-                  name: targetPlan.name,
-                  description: "Autonomous GTM Prospect Automation Engine & Agent Harness",
-                },
-                unit_amount: targetPlan.price,
-                ...(targetPlan.type === "subscription"
-                  ? { recurring: { interval: "month" } }
-                  : {}),
-              },
-              quantity: 1,
+    const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+    const stripeSession = await stripe.checkout.sessions.create({
+      payment_method_types: ["card"],
+      ...(userEmail ? { customer_email: userEmail } : {}),
+      line_items: [
+        {
+          price_data: {
+            currency: "usd",
+            product_data: {
+              name: `Prospect PAL by Salesgency — ${quote.plan.name} (${quote.label})`,
+              description: quote.plan.description,
             },
-          ],
-          mode: targetPlan.type === "subscription" ? "subscription" : "payment",
-          success_url: `${origin}/checkout/success?plan=${planId}&session_id={CHECKOUT_SESSION_ID}`,
-          cancel_url: `${origin}/checkout?plan=${planId}&cancelled=true`,
-          metadata: {
-            userId: session?.id || "anonymous",
-            planId,
+            unit_amount: quote.amountCents,
+            ...(quote.interval === "one-time"
+              ? {}
+              : {
+                  recurring: {
+                    interval: quote.interval === "annual" ? "year" : "month",
+                  },
+                }),
           },
-        };
-
-        const stripeSession = await stripe.checkout.sessions.create(sessionConfig);
-        return NextResponse.json({ url: stripeSession.url, sessionId: stripeSession.id });
-      } catch (stripeErr) {
-        console.warn("[Stripe API] Live session creation failed, using mock provisioning:", stripeErr);
-      }
-    }
-
-    // 2. Mock / Instant Entitlement Provisioning (Dev & Demo Mode)
-    if (session?.id) {
-      try {
-        const supabase = await createClient();
-        await supabase
-          .from("users")
-          .update({
-            plan: planId === "core" ? "agency" : planId === "diy" ? "free" : "pro",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", session.id);
-      } catch {
-        // Continue smoothly
-      }
-    }
-
-    // Fallback instant checkout url (dev mode)
-    const redirectUrl = `${origin}/checkout/success?plan=${planId}`;
-    return NextResponse.json({
-      url: redirectUrl,
-      plan: planId,
-      status: "authorized",
-      message: `Provisioned entitlement for ${targetPlan.name}`,
+          quantity: 1,
+        },
+      ],
+      mode: quote.interval === "one-time" ? "payment" : "subscription",
+      success_url: `${origin}/checkout/success?plan=${resolved}&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}/checkout?plan=${resolved}&interval=${quote.interval}&cancelled=true`,
+      metadata: { userId: session?.id || "anonymous", planId: resolved, interval: quote.interval },
     });
+    return NextResponse.json({ url: stripeSession.url, sessionId: stripeSession.id });
   } catch (error) {
     console.error("[Checkout API Error]:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Checkout initiation failed" },
+      { error: "Checkout initiation failed. No payment was taken." },
       { status: 500 }
     );
   }

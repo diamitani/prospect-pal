@@ -41,7 +41,8 @@ export async function POST(req: NextRequest) {
           await supabase
             .from("users")
             .update({
-              plan: planId === "core" ? "agency" : planId === "diy" ? "free" : "pro",
+              // diy grants download entitlement (stored as pro until a dedicated entitlement column exists)
+              plan: planId === "core" || planId === "agency" ? "agency" : "pro",
               updated_at: new Date().toISOString(),
             })
             .eq("id", userId);
