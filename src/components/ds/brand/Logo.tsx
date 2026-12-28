@@ -14,7 +14,7 @@ export function Logo({
   variant = "lockup",
   size = 32,
   onDeep = false,
-  tagline = "Internal GTM",
+  tagline = "by Salesgency",
   style,
 }: LogoProps) {
   const ink = onDeep ? "var(--paper-0)" : "var(--ink-800)";

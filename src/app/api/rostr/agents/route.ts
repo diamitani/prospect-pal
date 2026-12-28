@@ -7,6 +7,7 @@ import {
   SIX_STEP_AUTOMATION_FLOW,
 } from "@/lib/rostr/agents-registry";
 import { MCP_TOOL_DEFINITIONS } from "@/lib/mcp/http";
+import { getSession } from "@/lib/auth-supabase";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,13 @@ export async function GET(req: NextRequest) {
   const download = req.nextUrl.searchParams.get("download");
 
   if (slug) {
+    const session = await getSession().catch(() => null);
+    if (!session || session.plan === "free") {
+      return NextResponse.json(
+        { error: "This agent kit requires a paid Prospect PAL plan. Sign in with a paid account, or get the DIY Skill Package ($19.99 one-time) at /checkout?plan=diy.", signup: "/signup", checkout: "/checkout?plan=diy" },
+        { status: 401 }
+      );
+    }
     const agent = ROSTR_AGENTS.find((a) => a.slug === slug);
     if (!agent) {
       return NextResponse.json({ error: "Agent not found" }, { status: 404 });

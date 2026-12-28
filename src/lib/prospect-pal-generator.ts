@@ -171,9 +171,23 @@ export async function generateProspectPalRoutine(
     senderEmail: mergedIntake.senderEmail,
     connections: mergedIntake.connections,
   };
-  const n8nWorkflowJson = buildN8nWorkflow(compilerIntake);
+  const n8nWorkflowJson = buildN8nWorkflow(compilerIntake) as Record<string, unknown> & {
+    meta: Record<string, unknown>;
+    active: boolean;
+  };
+  // Draft-only guardrail is authoritative in the exported workflow meta.
+  n8nWorkflowJson.active = false;
+  n8nWorkflowJson.meta = {
+    ...n8nWorkflowJson.meta,
+    guardrails: ROUTINE_GUARDRAILS,
+    approvalPolicy: mergedTools.approvalPolicy,
+  };
 
-  const agentSkillMd = buildAgentSkill(compilerIntake);
+  const agentSkillMd =
+    buildAgentSkill(compilerIntake) +
+    (policyOverridden
+      ? "\n\n> Guardrail: requested auto was overridden to human approval. Nothing sends or enrolls without a human approving first.\n"
+      : "");
 
   const routineInstructions = `Prospect PAL Routine for ${company}:
 1. Run Node 01 daily at 09:00 AM to fetch new candidates matching ICP: "${mergedIntake.icp}".

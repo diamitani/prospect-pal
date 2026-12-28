@@ -782,3 +782,30 @@ Agent:
 4. Split into smaller batches if needed
 5. Output: Optimized workflow with reliability improvements
 ```
+
+## Inputs
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `goal` | string | required | What the workflow should do (e.g. "enrich new Clay rows and create HubSpot contacts"). |
+| `trigger` | enum | required | `webhook` | `schedule` | `cron` | `manual` | app trigger |
+| `integrations` | string[] | -- | External systems involved (HubSpot, Clay, Amplemarket, ...). |
+| `mode` | enum | `build` | `build` (new workflow) | `debug` (fix an existing one) |
+
+## Outputs
+
+- **Deliverable:** workflow JSON (nodes, connections, settings) plus import/configure/activate steps and credential re-linking notes.
+- **Format:** chat walkthrough + JSON blocks ready to import into n8n.
+
+## Example
+
+> "Build the Clay webhook -> enrich -> HubSpot create pattern."
+
+From Common GTM Workflow Patterns: Webhook node (`POST /clay-to-hubspot`, `onReceived`) -> IF node (`={{ $json.icp_score }}` >= 7) -> true branch: HTTP Request POST HubSpot contact (email, firstName, lastName, companyName) + POST HubSpot note; false branch: Set node logging low-priority. Then: verify credentials, activate the workflow, send a test Clay row, confirm the contact + note land in HubSpot.
+
+## Errors & edge cases
+
+- Credentials show unlinked after import -> re-link every credential in the n8n UI before activating.
+- `={{ ... }}` expression errors -> check the Expression Syntax / Built-in Functions tables; expressions evaluate per-item.
+- Webhook never fires -> the workflow must be Active (not just saved); check the webhook URL mode.
+- Rate limits on enrichment APIs -> use the Wait node / batch pattern from Common Patterns.

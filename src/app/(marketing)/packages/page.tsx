@@ -147,8 +147,8 @@ const FAQ = [
     a: "Yes. Set framework='B' in write_email and the engine outputs only the 2-3 sentence middle paragraph ({{email_body_token}}) so your CRM or sequencer retains full control of the greeting and signature.",
   },
   {
-    q: "What is the difference between the $19.99 Agent Kit and Pro ($49/mo)?",
-    a: "The $19.99 DIY kit gives you the complete downloadable ROSTR agent package and n8n JSON forever. Pro ($49/mo) includes hosted Streamable HTTP MCP access, all 3 ROSTR agents, and the interactive vertical workbench.",
+    q: "What is the difference between the $19.99 DIY Skill Package and Team Pro ($99/mo, or $79/mo billed annually)?",
+    a: "The $19.99 DIY kit gives you the complete downloadable ROSTR agent package and n8n JSON forever. Team Pro ($99/mo, or $79/mo billed annually) includes hosted Streamable HTTP MCP access, all 3 ROSTR agents, and the interactive vertical workbench. Scale & Agency is $199/mo, or $159/mo billed annually.",
   },
 ];
 
