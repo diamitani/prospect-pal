@@ -146,6 +146,9 @@ export default function CanvasPanel({
           <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "4px 0 0" }}>
             {isCompiled ? "Workflow compiled • Ready to deploy" : "Click nodes to customize"}
           </p>
+          <p role="note" style={{ fontSize: 11, color: "var(--text-muted)", margin: "4px 0 0" }}>
+            Canvas preview — display only; the deployable artifact is the generated n8n JSON.
+          </p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           {isCompiled && (

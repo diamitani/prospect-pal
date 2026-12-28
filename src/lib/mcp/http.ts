@@ -1,8 +1,19 @@
 import { authenticate, safeEqual } from "./auth";
-import { AGENT_SLUG, schemas, type Providers } from "./steps";
+import { AGENT_SLUG, DEMO_NOTICE, schemas, type Providers } from "./steps";
 import type { Store } from "./types";
 
-type Ctx = { userId: string; store: Store; providers: Providers };
+type Ctx = {
+  userId: string;
+  store: Store;
+  providers: Providers;
+  /**
+   * Session-authenticated dashboard demo mode: providers are the stub/demo
+   * providers (every response demo:true, enroll sends nothing), so the
+   * entitlement/license check does not apply. Real providers always require
+   * an entitlement, whether authenticated by sg_live_ key or session.
+   */
+  demoMode?: boolean;
+};
 
 export const MCP_TOOL_DEFINITIONS = [
   {
@@ -71,7 +82,7 @@ export const MCP_TOOL_DEFINITIONS = [
     phase: "Phase 2: Sourcing & Intelligence",
     title: "Step 03: Contact Information",
     description:
-      "Step 03: locate key decision-makers via public search + email syntax + MX record verification, data enrichment platforms (Clay, ZoomInfo, Apollo), or pre-acquired lead lists.",
+      "Step 03: locate key decision-makers via your connected enrichment provider (e.g. Apollo when connected) or pre-acquired lead lists. Without a connected provider this returns demo:true sample contacts; no MX/SMTP verification is run.",
     gatedByHumanApproval: false,
     inputSchema: {
       type: "object",
@@ -99,7 +110,7 @@ export const MCP_TOOL_DEFINITIONS = [
     phase: "Phase 2: Sourcing & Intelligence",
     title: "Step 04: Deep Research",
     description:
-      "Step 04: build the 6-part intelligence brief (company overview, prospect overview, induced signals, deduced signals, products, value proposition).",
+      "Step 04: build the 6-part intelligence brief. Uses your Anthropic key (BYOK) when configured; otherwise returns a demo:true sample brief, not researched facts.",
     gatedByHumanApproval: false,
     inputSchema: {
       type: "object",
@@ -128,7 +139,7 @@ export const MCP_TOOL_DEFINITIONS = [
     phase: "Phase 3: Messaging & Execution",
     title: "Step 05: Personalized Email Copy",
     description:
-      "Step 05: write either Delivery Framework A (full_email with greeting, body, sign-off) or Delivery Framework B (body_only modular CRM token).",
+      "Step 05: write either Delivery Framework A (full_email) or Delivery Framework B (body_only CRM token). Uses your Anthropic key (BYOK) when configured; otherwise returns demo:true template copy.",
     gatedByHumanApproval: false,
     inputSchema: {
       type: "object",
@@ -148,7 +159,7 @@ export const MCP_TOOL_DEFINITIONS = [
     phase: "Phase 3: Messaging & Execution",
     title: "Step 06: Connect & Enroll",
     description:
-      "Step 06: send via direct mailbox connection or sequencing platform (Smartlead, Outreach, HubSpot Sales). Gated by human approval.",
+      "Step 06: enroll via your connected mailbox/sequencer. Gated by human approval. With the demo provider nothing is sent: the result is status demo_not_sent with demo:true.",
     gatedByHumanApproval: true,
     inputSchema: {
       type: "object",
@@ -182,7 +193,7 @@ export const MCP_TOOL_DEFINITIONS = [
     phase: "Phase 4: n8n Engineer & Workflow Architect",
     title: "n8n Architect & Deploy",
     description:
-      "Powered by n8n-workflow-architect + n8n-engineer skills: compiles a 7-node workflow or @n8n/n8n-nodes-langchain.mcpTrigger server and deploys via X-N8N-API-KEY.",
+      "Compiles an n8n workflow spec/JSON (demo:true, spec only, not deployed). Deploy it to your own n8n instance with your own X-N8N-API-KEY.",
     gatedByHumanApproval: false,
     inputSchema: {
       type: "object",
@@ -215,7 +226,7 @@ export const MCP_TOOL_DEFINITIONS = [
     phase: "Phase 4: n8n Execution Analyst",
     title: "n8n Execution Analyst (Read-Only Telemetry)",
     description:
-      "Powered by n8n-execution-analyst skill: connects read-only to n8n via X-N8N-API-KEY, diagnoses stop-nodes (429 rate_limit, 401 auth, timeout), flags 26h stalled workflows, and answers plain-English queries grounded in execution IDs.",
+      "n8n execution analyst. Currently returns demo:true sample telemetry, not data from your n8n instance; connect your instance for real execution data.",
     gatedByHumanApproval: false,
     inputSchema: {
       type: "object",
@@ -279,8 +290,8 @@ export async function executeMcpToolCall(
 ) {
   const { userId, store, providers } = ctx;
 
-  // License check on every tool call
-  if (!(await store.hasEntitlement(userId, AGENT_SLUG))) {
+  // License check on every real-provider tool call (demo mode is stub-only)
+  if (!ctx.demoMode && !(await store.hasEntitlement(userId, AGENT_SLUG))) {
     await store.logUsage({ userId, toolName, ok: false });
     return textResult(
       `No active license for ${AGENT_SLUG}. Purchase or activate your entitlement first.`,
@@ -360,7 +371,7 @@ export async function executeMcpToolCall(
           approvalId: approval.id,
           contactsStaged: args.contacts.length,
           route: args.route,
-          next: `Wait for a human to approve request ${approval.id}, then call enroll_outreach again with approvalId: "${approval.id}".`,
+          next: `Wait for a human to approve request ${approval.id}, then call enroll_outreach again with approvalId: "${approval.id}". Execution uses your connected sequencer/mailbox; the demo provider returns demo_not_sent and sends nothing.`,
         });
       }
 
@@ -399,6 +410,19 @@ export async function executeMcpToolCall(
       };
       const result = await providers.enroll(approvedInput);
       await store.logUsage({ userId, toolName, ok: true });
+      const isDemo =
+        !!result &&
+        typeof result === "object" &&
+        (result as Record<string, unknown>).demo === true;
+      if (isDemo) {
+        return textResult({
+          status: "demo_not_sent",
+          demo: true,
+          _demo_notice: DEMO_NOTICE,
+          approvalId: approval.id,
+          result,
+        });
+      }
       return textResult({
         status: "sent",
         approvalId: approval.id,
@@ -454,12 +478,47 @@ const json = (
  */
 export async function handleMcp(
   req: Request,
-  deps: { store: Store; providers: Providers }
+  deps: {
+    store: Store;
+    providers: Providers;
+    /**
+     * Signed-in dashboard user id (session cookie), resolved by the route.
+     * Used only when no valid sg_live_ bearer key is present: entitled
+     * users get the real providers; everyone else gets demo-labeled stub
+     * providers. There is no public/demo API key.
+     */
+    sessionUserId?: string | null;
+    /** Stub/demo providers for session demo mode. Defaults to real providers only when entitled. */
+    demoProviders?: Providers;
+  }
 ): Promise<Response> {
   const auth = await authenticate(req, deps.store);
-  if (!auth.ok) {
+  let userId: string;
+  let providers = deps.providers;
+  let demoMode = false;
+  if (auth.ok) {
+    userId = auth.userId;
+  } else if (deps.sessionUserId) {
+    userId = deps.sessionUserId;
+    if (!(await deps.store.hasEntitlement(userId, AGENT_SLUG))) {
+      if (!deps.demoProviders) {
+        return json(
+          {
+            error:
+              "No active license for this account. Use your own sg_live_ API key or activate an entitlement.",
+          },
+          403
+        );
+      }
+      providers = deps.demoProviders;
+      demoMode = true;
+    }
+  } else {
     return json(
-      { error: "Missing or invalid API key" },
+      {
+        error:
+          "Missing or invalid API key. Send your own sg_live_ key as a Bearer token, or sign in to the dashboard for demo mode.",
+      },
       401,
       { "www-authenticate": 'Bearer realm="salesgency"' }
     );
@@ -541,7 +600,7 @@ export async function handleMcp(
       );
     }
     const result = await executeMcpToolCall(
-      { userId: auth.userId, store: deps.store, providers: deps.providers },
+      { userId, store: deps.store, providers, demoMode },
       params.name,
       params.arguments ?? {}
     );
@@ -567,12 +626,21 @@ export async function handleApproval(
   id: string,
   deps: { store: Store; secret?: string }
 ): Promise<Response> {
-  const secret =
-    deps.secret ??
-    process.env.APPROVAL_SECRET ??
-    "salesgency-operator-approval-secret-2026";
+  const secret = deps.secret ?? process.env.APPROVAL_SECRET;
+  // Fail closed: with no (or a too-short) APPROVAL_SECRET configured there
+  // is no fallback secret to guess — approvals cannot be decided at all
+  // until an operator sets APPROVAL_SECRET on the server.
+  if (!secret || secret.length < 16) {
+    return json(
+      {
+        error:
+          "Approval endpoint is not configured: set APPROVAL_SECRET (at least 16 characters) in the server environment, then retry.",
+      },
+      503
+    );
+  }
   const given = req.headers.get("x-approval-secret") ?? "";
-  if (!secret || secret.length < 16 || !safeEqual(given, secret)) {
+  if (!safeEqual(given, secret)) {
     return json({ error: "Forbidden" }, 403);
   }
 

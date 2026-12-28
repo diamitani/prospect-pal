@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button, Card, Badge, Icon, StatTile } from "@/components/ds";
-import { DEMO_API_KEY } from "@/lib/mcp/constants";
 import { TrendingUp, TrendingDown } from "lucide-react";
 
 interface ExecutionRecord {
@@ -22,6 +21,8 @@ interface ExecutionRecord {
 
 interface AnalystSnapshot {
   answer: string;
+  demo?: boolean;
+  _demo_notice?: string;
   instanceUrl?: string;
   summary?: {
     totalExecutions: number;
@@ -97,20 +98,31 @@ function calculateRate(numerator: number, denominator: number): string {
 
 export default function AnalystView() {
   const [selectedCampaign, setSelectedCampaign] = useState<string | null>(null);
-  const [n8nUrl, setN8nUrl] = useState("https://atlas-hxm.app.n8n.cloud");
+  const [n8nUrl, setN8nUrl] = useState("");
   const [question, setQuestion] = useState("snapshot");
   const [loadingTelemetry, setLoadingTelemetry] = useState(false);
   const [telemetry, setTelemetry] = useState<AnalystSnapshot | null>(null);
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
+  // User's own sg_live_ key, in memory only. Blank = signed-in dashboard
+  // session demo mode (demo:true sample telemetry). No public demo key.
+  const [mcpApiKey, setMcpApiKey] = useState("");
+  const mcpApiKeyRef = useRef("");
+  useEffect(() => {
+    mcpApiKeyRef.current = mcpApiKey;
+  }, [mcpApiKey]);
 
   const runAnalystQuery = useCallback(
     async (q: string) => {
       setLoadingTelemetry(true);
+      setTelemetryError(null);
       try {
         const res = await fetch("/api/mcp", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${DEMO_API_KEY}`,
+            ...(mcpApiKeyRef.current.trim()
+              ? { Authorization: `Bearer ${mcpApiKeyRef.current.trim()}` }
+              : {}),
           },
           body: JSON.stringify({
             jsonrpc: "2.0",
@@ -125,13 +137,26 @@ export default function AnalystView() {
             },
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setTelemetry(null);
+          setTelemetryError(
+            data?.error ||
+              (res.status === 401
+                ? "Sign in to the dashboard for demo mode, or paste your own sg_live_ API key."
+                : `Analyst query failed (${res.status}).`)
+          );
+          return;
+        }
         const text = data?.result?.content?.[0]?.text;
-        if (text) {
+        if (data?.result?.isError) {
+          setTelemetry(null);
+          setTelemetryError(text || "Analyst query failed.");
+        } else if (text) {
           setTelemetry(JSON.parse(text));
         }
-      } catch (err) {
-        console.error("Failed to query n8n execution analyst:", err);
+      } catch {
+        setTelemetryError("Could not reach the analyst endpoint. Try again.");
       } finally {
         setLoadingTelemetry(false);
       }
@@ -180,10 +205,10 @@ export default function AnalystView() {
                 letterSpacing: "var(--tracking-display)",
               }}
             >
-              n8n Execution Analyst &amp; Campaign Telemetry
+              n8n Execution Analyst (demo until connected)
             </h1>
             <Badge tone="brand">n8n-execution-analyst.skill</Badge>
-            <Badge tone="verified">Read-Only X-N8N-API-KEY</Badge>
+            <Badge tone="verified">Demo sample telemetry</Badge>
           </div>
           <p
             style={{
@@ -192,10 +217,9 @@ export default function AnalystView() {
               color: "var(--text-secondary)",
             }}
           >
-            Monitors every workflow execution in your n8n instance, diagnoses
-            exact stop-nodes (429 rate limit, 401 auth, timeout), flags active
-            workflows stalled &gt;26h, and answers plain-English queries citing
-            real execution IDs.
+            Sample execution data (demo:true) until your own n8n instance is
+            connected. Connect your instance in Settings → Connections for
+            real execution data; campaign figures below are sample data too.
           </p>
         </div>
 
@@ -231,7 +255,7 @@ export default function AnalystView() {
                   fontWeight: 700,
                 }}
               >
-                Live n8n Execution Telemetry Query (`n8n_inspect_executions`)
+                Execution Analyst query (`n8n_inspect_executions`) — demo sample until connected
               </span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -246,6 +270,7 @@ export default function AnalystView() {
               </span>
               <input
                 value={n8nUrl}
+                placeholder="https://your-instance.example (optional)"
                 onChange={(e) => setN8nUrl(e.target.value)}
                 style={{
                   padding: "4px 10px",
@@ -262,6 +287,49 @@ export default function AnalystView() {
           </div>
 
           <div style={{ padding: 22 }}>
+            <div style={{ marginBottom: 12 }}>
+              <label
+                htmlFor="analyst-mcp-key"
+                style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", marginBottom: 6 }}
+              >
+                Your MCP API key (optional — blank uses your signed-in session demo mode; kept in memory only, never stored)
+              </label>
+              <input
+                id="analyst-mcp-key"
+                type="password"
+                autoComplete="off"
+                value={mcpApiKey}
+                onChange={(e) => setMcpApiKey(e.target.value)}
+                placeholder="sg_live_…"
+                style={{
+                  width: "100%",
+                  maxWidth: 420,
+                  padding: "9px 12px",
+                  borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--border-default)",
+                  background: "var(--surface-page)",
+                  fontFamily: "var(--font-data)",
+                  fontSize: 12,
+                  color: "var(--text-primary)",
+                }}
+              />
+            </div>
+            {telemetryError && (
+              <div
+                role="alert"
+                style={{
+                  padding: 12,
+                  borderRadius: "var(--radius-md)",
+                  background: "var(--color-danger-subtle, #fef2f2)",
+                  color: "var(--color-danger, #b91c1c)",
+                  fontSize: 13,
+                  marginBottom: 12,
+                }}
+              >
+                {telemetryError}
+              </div>
+            )}
+
             {/* Query bar */}
             <div
               style={{
@@ -274,7 +342,7 @@ export default function AnalystView() {
               <input
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask a grounded question (e.g. 'why did execution 1003 fail')"
+                placeholder="Ask about the sample executions (e.g. 'why did execution 1003 fail')"
                 style={{
                   flex: 1,
                   minWidth: 260,
@@ -293,7 +361,7 @@ export default function AnalystView() {
                 icon="Search"
                 onClick={() => void runAnalystQuery(question)}
               >
-                {loadingTelemetry ? "Querying n8n..." : "Ask Analyst"}
+                {loadingTelemetry ? "Querying..." : "Ask Analyst"}
               </Button>
             </div>
 
@@ -356,7 +424,7 @@ export default function AnalystView() {
                     marginBottom: 4,
                   }}
                 >
-                  GROUNDED TELEMETRY VERDICT (ZERO FABRICATION)
+                  {telemetry.demo ? "DEMO SAMPLE TELEMETRY (demo:true) — NOT YOUR INSTANCE" : "EXECUTION ANALYST ANSWER"}
                 </div>
                 <div
                   style={{

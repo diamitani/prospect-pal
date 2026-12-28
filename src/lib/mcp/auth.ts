@@ -1,8 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { DEMO_API_KEY, KEY_PREFIX } from "./constants";
+import { KEY_PREFIX } from "./constants";
 import type { Store } from "./types";
 
-export { DEMO_API_KEY, KEY_PREFIX };
+export { KEY_PREFIX };
 
 export function hashKey(key: string): string {
   return createHash("sha256").update(key).digest("hex");

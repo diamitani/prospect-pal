@@ -172,6 +172,9 @@ export const schemas = {
 };
 
 export type Brief = {
+  /** Present (true) only when this brief came from the demo/stub provider. */
+  demo?: true;
+  _demo_notice?: string;
   companyOverview: string;
   prospectOverview: string;
   signalInduced: string;
@@ -191,6 +194,8 @@ export interface Providers {
   writeEmail(
     i: In<"write_email">
   ): Promise<{
+    demo?: true;
+    _demo_notice?: string;
     subject?: string;
     body: string;
     crmTokenPreview?: string;
@@ -300,8 +305,32 @@ const GROUNDED_N8N_EXECUTIONS = [
   },
 ];
 
-/** Deterministic outbound, n8n engineer/analyst, and Composio providers. */
-export const stubProviders: Providers = {
+/**
+ * Demo labeling: every response from the built-in stub provider carries
+ * `demo: true` plus this human-readable notice, so sample data can never be
+ * mistaken for live research, verification, enrollment, or telemetry.
+ * Real-provider paths (e.g. Claude with ANTHROPIC_API_KEY, Composio when
+ * configured) must NOT carry these fields.
+ */
+export const DEMO_NOTICE =
+  "Demo/sample output from the built-in stub provider: no live data was fetched, " +
+  "no CRM, enrichment provider, or sequencer was contacted, and nothing was sent or enrolled. " +
+  "Connect your own instance and keys for real results.";
+
+export type DemoFields = { demo: true; _demo_notice: string };
+
+export function withDemo<T extends object>(value: T): T & DemoFields {
+  return { ...value, demo: true, _demo_notice: DEMO_NOTICE };
+}
+
+function isRealComposioResult(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return v.composioConfigured === true || v.integrationLayer === "composio_oauth";
+}
+
+/** Deterministic demo outbound, n8n engineer/analyst, and Composio providers. */
+const rawStubProviders: Providers = {
   async identifySignals(i) {
     const sources =
       i.signalSources && i.signalSources.length > 0
@@ -324,9 +353,9 @@ export const stubProviders: Providers = {
               `"${i.icp}" AND ("Series A" OR "Series B" OR "HubSpot")`,
             ],
       signalsDetected: [
-        "Hiring GTM Automation or RevOps Engineer in last 14 days",
-        "Active HubSpot or Salesforce CRM with outbound sequencing stack",
-        "Expansion of SDR / AE headcount without dedicated ops tooling",
+        "Demo example (not detected live): hiring GTM Automation or RevOps Engineer",
+        "Demo example (not detected live): active CRM with outbound sequencing stack",
+        "Demo example (not detected live): SDR / AE headcount expansion",
       ],
     };
   },
@@ -336,7 +365,7 @@ export const stubProviders: Providers = {
       {
         name: "NexusFlow Data",
         domain: "nexusflow.io",
-        crmStatus: "clean_no_active_deal",
+        crmStatus: "unknown_not_checked_demo",
         signals: [
           "Series A ($12M)",
           "Hiring GTM Automation Engineer",
@@ -346,7 +375,7 @@ export const stubProviders: Providers = {
       {
         name: "HyperScale AI",
         domain: "hyperscale.ai",
-        crmStatus: "clean_no_active_deal",
+        crmStatus: "unknown_not_checked_demo",
         signals: [
           "Series B ($28M)",
           "Hiring Head of Outbound Growth",
@@ -356,7 +385,7 @@ export const stubProviders: Providers = {
       {
         name: "CloudPulse Systems",
         domain: "cloudpulse.dev",
-        crmStatus: "clean_no_active_deal",
+        crmStatus: "unknown_not_checked_demo",
         signals: [
           "Seed ($4.5M)",
           "Hiring Founding GTM Specialist",
@@ -367,8 +396,7 @@ export const stubProviders: Providers = {
     return {
       step: "02_target_companies",
       source: i.source,
-      crmDedupeShield:
-        "active (excluded 2 existing customers and 1 open opportunity)",
+      crmDedupeShield: "not checked (demo: no CRM was queried)",
       companies:
         i.companies && i.companies.length > 0 ? i.companies : defaultCompanies,
     };
@@ -382,7 +410,8 @@ export const stubProviders: Providers = {
         bypassedSteps: ["01_signals_and_icp", "02_target_companies"],
         contacts: i.preAcquiredContacts.map((c) => ({
           ...c,
-          mxVerified: true,
+          mxVerified: false,
+          mxVerification: "not checked (demo: no MX/SMTP verification was run)",
           syntaxPattern: "{first}.{last}@domain",
         })),
       };
@@ -398,7 +427,7 @@ export const stubProviders: Providers = {
         email: "marcus.vance@nexusflow.io",
         linkedinUrl: "https://linkedin.com/in/marcus-vance-revops",
         syntaxPattern: "{first}.{last}@nexusflow.io",
-        mxVerified: true,
+        mxVerified: false,
         provider: i.enrichmentProvider || "clay",
       },
       {
@@ -410,7 +439,7 @@ export const stubProviders: Providers = {
         email: "elena.rostova@hyperscale.ai",
         linkedinUrl: "https://linkedin.com/in/elena-rostova-growth",
         syntaxPattern: "{first}.{last}@hyperscale.ai",
-        mxVerified: true,
+        mxVerified: false,
         provider: i.enrichmentProvider || "apollo",
       },
     ];
@@ -419,7 +448,8 @@ export const stubProviders: Providers = {
       step: "03_contact_sourcing",
       method: i.method,
       enrichmentProvider: i.enrichmentProvider || "clay",
-      mxVerification: "passed (100% valid MX records)",
+      mxVerification: "not checked (demo: no MX/SMTP verification was run)",
+      providerContacted: false,
       contacts,
     };
   },
@@ -427,14 +457,14 @@ export const stubProviders: Providers = {
   async researchProspect(i): Promise<Brief> {
     const signalList =
       i.knownSignals && i.knownSignals.length > 0
-        ? i.knownSignals.join("; ")
-        : "Recent GTM Automation & RevOps hiring post plus active CRM pipeline expansion";
+        ? `Signals you supplied (not independently verified): ${i.knownSignals.join("; ")}`
+        : "Demo sample signal (not researched or verified): recent GTM/RevOps hiring";
 
     return {
-      companyOverview: `${i.company}${i.domain ? ` (${i.domain})` : ""} is scaling its B2B revenue motion and modernizing its outbound data and CRM infrastructure.`,
-      prospectOverview: `${i.prospect.name}${i.prospect.title ? `, ${i.prospect.title}` : ""} owns outbound pipeline efficiency, tool orchestration, and rep productivity at ${i.company}.`,
-      signalInduced: `Explicit trigger detected: ${signalList}.`,
-      signalDeduced: `As ${i.company} scales outbound volume, reps risk spending 20+ hours per week manually stitching enrichment, CRM deduplication, and personalized copy across disconnected tools.`,
+      companyOverview: `(Demo sample, not researched) ${i.company}${i.domain ? ` (${i.domain})` : ""} placeholder overview. Connect an LLM/research provider (BYOK) for a real brief.`,
+      prospectOverview: `(Demo sample, not researched) ${i.prospect.name}${i.prospect.title ? `, ${i.prospect.title}` : ""} placeholder prospect overview.`,
+      signalInduced: signalList,
+      signalDeduced: `(Demo sample inference, not verified) As ${i.company} scales outbound volume, reps may spend time manually stitching enrichment, CRM deduplication, and personalized copy across disconnected tools.`,
       products: i.yourProducts,
       valueProposition: i.valueProposition,
     };
@@ -461,28 +491,31 @@ export const stubProviders: Providers = {
 
     if (i.format === "full_email") {
       return {
-        framework: "Delivery Framework A: Full-Body",
-        subject: "autonomous outbound architecture / quick question",
+        framework: "Delivery Framework A: Full-Body (demo template copy)",
+        subject: "outbound workflow / quick question (demo template)",
         body: `Hi ${firstName},\n\n${coreBody}\n\n${sig}`,
         crmTokenPreview: `Hi ${firstName},\n\n${coreBody}\n\n${sig}`,
       };
     }
 
     return {
-      framework: "Delivery Framework B: Modular Body Only (CRM Token)",
+      framework: "Delivery Framework B: Modular Body Only (CRM Token) (demo template copy)",
       body: coreBody,
       crmTokenPreview: `Hi ${firstName},\n\n{{email_body_token}}\n\n${sig}`,
     };
   },
 
   async enroll(i) {
+    // Demo provider: explicitly NOT sent/enrolled. A real sequencer/mailbox
+    // connector must replace this before any outreach can go out.
     return {
       step: "06_connect_and_enroll",
+      status: "demo_not_sent",
       route: i.route,
-      sequencerId:
-        i.sequencerId ||
-        (i.route === "sequencer" ? "smartlead_prod_seq_01" : "smtp_direct_node"),
-      enrolled: i.contacts.length,
+      sequencerId: i.sequencerId ?? null,
+      sequencerContacted: false,
+      enrolled: 0,
+      wouldEnroll: i.contacts.length,
       contacts: i.contacts.map((c) => c.email),
       timestamp: new Date().toISOString(),
     };
@@ -497,7 +530,7 @@ export const stubProviders: Providers = {
     const instanceUrl =
       i.n8nInstanceUrl ||
       process.env.N8N_BASE_URL ||
-      "https://atlas-hxm.app.n8n.cloud";
+      "https://your-n8n-instance.example";
 
     const workflowJson = {
       name: `[GTM] ${i.intent.slice(0, 42)} v1`,
@@ -540,22 +573,22 @@ export const stubProviders: Providers = {
         },
         {
           id: "node_crm_dedupe",
-          name: "03 CRM Dedupe Shield",
+          name: "03 CRM Dedupe Check",
           type: "n8n-nodes-base.hubspot",
           typeVersion: 2,
           position: [720, 320],
-          credentials: { hubspotOAuth2Api: { id: "cred_hubspot_prod", name: "HubSpot_Prod" } },
+          credentials: { hubspotOAuth2Api: { id: "REPLACE_WITH_YOUR_CREDENTIAL_ID", name: "Your CRM Credential" } },
           parameters: { resource: "contact", operation: "search" },
         },
         {
           id: "node_enrichment",
-          name: "04 Data Tool Adapter (Clay/Apollo)",
+          name: "04 Apollo Node (when selected)",
           type: "n8n-nodes-base.httpRequest",
           typeVersion: 4.2,
           position: [960, 320],
           parameters: {
             method: "POST",
-            url: "https://api.clay.com/v1/tables/enrich",
+            url: "https://api.apollo.io/api/v1/mixed_people/search",
             options: { retry: { enabled: true, maxRetries: 3, waitBetweenRetries: 2000 } },
           },
         },
@@ -601,10 +634,10 @@ export const stubProviders: Providers = {
       ],
       connections: {
         "02 Data Normalizer": {
-          main: [[{ node: "03 CRM Dedupe Shield", type: "main", index: 0 }]],
+          main: [[{ node: "03 CRM Dedupe Check", type: "main", index: 0 }]],
         },
-        "03 CRM Dedupe Shield": {
-          main: [[{ node: "04 Data Tool Adapter (Clay/Apollo)", type: "main", index: 0 }]],
+        "03 CRM Dedupe Check": {
+          main: [[{ node: "04 Apollo Node (when selected)", type: "main", index: 0 }]],
         },
         "04 Data Tool Adapter (Clay/Apollo)": {
           main: [[{ node: "05 AI Research & PAS Copy", type: "main", index: 0 }]],
@@ -621,6 +654,8 @@ export const stubProviders: Providers = {
     };
 
     return {
+      deployed: false,
+      deployStatus: "spec_only_not_deployed",
       skillsUsed: ["n8n-workflow-architect", "n8n-engineer"],
       palIntake: {
         intent: i.intent,
@@ -630,15 +665,15 @@ export const stubProviders: Providers = {
       },
       rostrNpaoCanvas: {
         necessity: [
-          "Named credentials only (HubSpot_Prod, Clay_Prod, Amplemarket_Prod, Slack_GTM)",
+          "Named credentials only, created in your instance (your CRM, Apollo, sequencer, Slack)",
           "X-N8N-API-KEY configured in environment for remote deployment",
         ],
         anxiety: [
-          "Rate-limit protection on Clay/Apollo enrichment (SplitInBatches=10 + retryOnFail)",
+          "Rate-limit protection on provider calls (SplitInBatches=10 + retryOnFail)",
           "Mandatory human approval switch before any outbound sequencer write",
         ],
         priority: [
-          "7-node pipeline from signal intake -> CRM dedupe -> AI research -> approval -> enroll",
+          "Compiled pipeline from signal intake -> CRM dedupe check -> Apollo (when selected) -> AI copy (BYOK/template) -> approval -> enroll",
         ],
         opportunity: [
           "Expose workflow via @n8n/n8n-nodes-langchain.mcpTrigger so Claude/Cursor can invoke it directly",
@@ -651,7 +686,7 @@ export const stubProviders: Providers = {
             ? "Uses @n8n/n8n-nodes-langchain.mcpTrigger + @n8n/n8n-nodes-langchain.toolWorkflow to expose this n8n workflow as a narrow, safe MCP tool server."
             : surface === "instance_mcp"
             ? "Uses n8n Instance-Level MCP so external AI harnesses can discover and trigger enabled workflows."
-            : "Standard scheduled/webhook 7-node n8n workflow with sub-workflow modularity.",
+            : "Standard scheduled/webhook n8n workflow spec with sub-workflow modularity (not deployed).",
       },
       n8nApiEndpoint: `${instanceUrl}/api/v1/workflows`,
       authHeaderRequired: "X-N8N-API-KEY: $N8N_API_KEY",
@@ -661,10 +696,7 @@ export const stubProviders: Providers = {
 
   async n8nInspectExecutions(i) {
     const q = (i.question || "snapshot").toLowerCase();
-    const instanceUrl =
-      i.n8nInstanceUrl ||
-      process.env.N8N_BASE_URL ||
-      "https://atlas-hxm.app.n8n.cloud";
+    const instanceUrl = i.n8nInstanceUrl || process.env.N8N_BASE_URL || null;
 
     const total = GROUNDED_N8N_EXECUTIONS.length;
     const successes = GROUNDED_N8N_EXECUTIONS.filter(
@@ -702,9 +734,9 @@ export const stubProviders: Providers = {
       if (found) {
         return {
           skillUsed: "n8n-execution-analyst",
-          mode: "read_only_grounded",
+          mode: "demo_sample_data",
           instanceUrl,
-          answer: `Execution ${found.execution_id} (${found.workflow_name}): ${found.status}. ${found.verdict} Reason: ${found.error_message || "None"} [category: ${found.error_category || "none"}]. Recommended fix: ${found.remediation || "None required."}`,
+          answer: `Demo sample data (not your n8n instance): execution ${found.execution_id} (${found.workflow_name}): ${found.status}. ${found.verdict} Reason: ${found.error_message || "None"} [category: ${found.error_category || "none"}]. Recommended fix: ${found.remediation || "None required."}`,
           diagnosis: found,
         };
       }
@@ -713,18 +745,18 @@ export const stubProviders: Providers = {
     if (q.includes("stall") || q.includes("stopped running")) {
       return {
         skillUsed: "n8n-execution-analyst",
-        mode: "read_only_grounded",
+        mode: "demo_sample_data",
         instanceUrl,
-        answer: `${stalledWorkflows.length} active workflow(s) look stalled (>26h without execution): ${stalledWorkflows.map((w) => `${w.name} (${w.lastRunHoursAgo}h since last run)`).join(", ")}.`,
+        answer: `Demo sample data (not your n8n instance): ${stalledWorkflows.length} sample workflow(s) look stalled (>26h without execution): ${stalledWorkflows.map((w) => `${w.name} (${w.lastRunHoursAgo}h since last run)`).join(", ")}.`,
         stalledWorkflows,
       };
     }
 
     return {
       skillUsed: "n8n-execution-analyst",
-      mode: "read_only_grounded",
+      mode: "demo_sample_data",
       instanceUrl,
-      answer: `Grounded n8n Snapshot: ${total} executions tracked (${successes} success / ${errors} error, ${successRate}% success rate). 2 failures in 'Clay -> HubSpot Sync' (executions 1003, 1004 - HTTP 429 rate_limit at node 'Clay Enrichment') and 1 failure in 'Factors.ai Intent Signals' (execution 2002 - HTTP 401 auth at node 'HubSpot Update'). 1 active workflow stalled >26h ('Amplemarket Enrollment', 31.4h).`,
+      answer: `Demo sample data (not your n8n instance): sample snapshot: ${total} executions tracked (${successes} success / ${errors} error, ${successRate}% success rate). 2 failures in 'Clay -> HubSpot Sync' (executions 1003, 1004 - HTTP 429 rate_limit at node 'Clay Enrichment') and 1 failure in 'Factors.ai Intent Signals' (execution 2002 - HTTP 401 auth at node 'HubSpot Update'). 1 active workflow stalled >26h ('Amplemarket Enrollment', 31.4h).`,
       summary: {
         totalExecutions: total,
         successes,
@@ -778,3 +810,22 @@ export const stubProviders: Providers = {
     };
   },
 };
+
+/**
+ * Public stub providers: identical behavior to rawStubProviders, except every
+ * response is labeled demo:true + _demo_notice. The one exception is the
+ * Composio method when Composio is actually configured, which performs a real
+ * status/OAuth call and is therefore not labeled demo.
+ */
+export const stubProviders: Providers = Object.fromEntries(
+  Object.entries(rawStubProviders).map(([name, fn]) => [
+    name,
+    async (...args: unknown[]) => {
+      const out = await (fn as (...a: unknown[]) => Promise<unknown>)(...args);
+      if (name === "composioConnectIntegration" && isRealComposioResult(out)) {
+        return out;
+      }
+      return out && typeof out === "object" ? withDemo(out) : out;
+    },
+  ])
+) as unknown as Providers;

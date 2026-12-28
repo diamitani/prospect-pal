@@ -2,12 +2,12 @@ import "../globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Prospect PAL by Salesgency — Autonomous Outbound & GTM Agent Engine",
-  description: "Turn any ICP brief into a 5-pillar, zero-collision outbound engine in 3 seconds. Verified leads, deep company research, personalized PAS copy, and live CRM shields.",
-  keywords: ["outbound automation", "sales automation", "GTM engine", "n8n", "Twenty CRM", "HubSpot", "cold email", "AI agent", "CRM shield", "PAS copywriting"],
+  title: "Prospect PAL by Salesgency — Outbound Workflow Compiler for Your Own Stack",
+  description: "Compile an ICP brief into an n8n outbound workflow for your own stack: CRM dedupe-check node, Apollo node when selected, BYOK AI copy or labeled template copy, and a sequencer enroll node behind a human approval gate.",
+  keywords: ["outbound automation", "sales automation", "GTM engine", "n8n", "Twenty CRM", "HubSpot", "cold email", "AI agent", "CRM dedupe check", "PAS copywriting"],
   openGraph: {
-    title: "Prospect PAL by Salesgency — Autonomous Outbound & GTM Agent Engine",
-    description: "Turn any ICP brief into a 5-pillar, zero-collision outbound engine in 3 seconds. Verified leads, deep company research, personalized PAS copy, and live CRM shields.",
+    title: "Prospect PAL by Salesgency — Outbound Workflow Compiler for Your Own Stack",
+    description: "Compile an ICP brief into an n8n outbound workflow for your own stack: CRM dedupe-check node, Apollo node when selected, BYOK AI copy or labeled template copy, and a sequencer enroll node behind a human approval gate.",
     type: "website",
   },
 };

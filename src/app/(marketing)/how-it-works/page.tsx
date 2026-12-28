@@ -49,9 +49,9 @@ const TEST_SUITE_GROUPS = [
     stats: "13/13 Passed",
     checks: [
       "Executes all 6 outbound step tools over JSON-RPC 2.0",
-      "Blocks unapproved enroll_outreach calls with status=requires_approval",
+      "Blocks unapproved enroll_outreach calls (pending_approval); demo provider returns demo_not_sent and sends nothing",
       "Prevents AI clients from self-approving without human HMAC secret",
-      "Dispatches exact approved payload once and rejects replay attempts",
+      "Runs the exact approved payload once through your connected provider and rejects replay attempts",
     ],
   },
 ];
@@ -189,7 +189,7 @@ export default function HowItWorksPage() {
             color: "var(--text-primary)",
           }}
         >
-          From 1 Buying Signal to a Production Outbound Engine.
+          From 1 Buying Signal to a Compiled Outbound Workflow.
         </h1>
 
         <p
@@ -201,10 +201,11 @@ export default function HowItWorksPage() {
             margin: 0,
           }}
         >
-          We do not force you to abandon your existing GTM stack. SalesGency
-          layers a 6-step autonomous pipeline, 7-node n8n orchestration blueprint,
-          and Streamable HTTP MCP server directly over your CRM, data providers,
-          and email sequencers.
+          We do not force you to abandon your existing GTM stack. Prospect PAL
+          compiles a 6-step outbound workflow (node count varies with your
+          selections) plus a Streamable HTTP MCP server, to run over your CRM,
+          data provider, sequencer, and LLM keys in your own instance. Steps
+          without a connected real provider return labeled demo/sample output.
         </p>
       </section>
 
@@ -221,7 +222,7 @@ export default function HowItWorksPage() {
           <SectionHeading
             eyebrow="Phase 1 to Phase 3"
             title="The 6-Step Automation Flow"
-            description="Every step maps 1:1 to a callable MCP tool (/api/mcp) and a modular n8n sub-workflow."
+            description="Every step maps to a callable MCP tool (/api/mcp). Demo/sample output is labeled demo:true; real results require your connected providers and keys."
           />
 
           <div
@@ -415,8 +416,7 @@ export default function HowItWorksPage() {
                 marginBottom: 18,
               }}
             >
-              Our research engine separates verifiable facts from strategic
-              inferences so copywriters and AI agents never fabricate claims.
+              Research separates supplied facts from inferences. With your LLM key (BYOK) the model drafts from your evidence; without one, output is labeled template/demo mode, not researched facts.
             </p>
             <div style={{ display: "grid", gap: 12 }}>
               <div
@@ -439,9 +439,7 @@ export default function HowItWorksPage() {
                   INDUCED SIGNALS (DIRECT OBSERVATIONS)
                 </div>
                 <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                  Explicit facts scraped from press releases, job boards, and
-                  LinkedIn posts (e.g., &quot;3 open SDR roles posted in the last 14
-                  days&quot;).
+                  Facts you supply or connect as evidence (e.g., &quot;3 open SDR roles posted in the last 14 days&quot;), kept separate from inference.
                 </div>
               </div>
               <div
@@ -536,7 +534,7 @@ export default function HowItWorksPage() {
                 </div>
                 <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>
                   Generates the complete email from greeting (`Hi First_Name,`)
-                  to sign-off. Ideal for standalone autonomous campaigns.
+                  to sign-off. Enrollment still waits for human approval.
                 </div>
               </div>
               <div
@@ -569,7 +567,7 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
-      {/* Section 3: 7-Node Production Architecture Blueprint & C4 Architecture */}
+      {/* Section 3: Compiled Workflow Blueprint & C4 Architecture */}
       <section
         style={{
           padding: "72px 32px",
@@ -600,7 +598,7 @@ export default function HowItWorksPage() {
                 fontWeight: 700,
               }}
             >
-              7-Node Production Workflow &amp; ROSTR Runtime
+              Compiled Workflow Blueprint &amp; ROSTR Runtime
             </h2>
             <p
               style={{
@@ -610,8 +608,7 @@ export default function HowItWorksPage() {
                 maxWidth: 680,
               }}
             >
-              Built for resilience, zero duplicate outreach, and strict
-              human-in-the-loop safety gates.
+              Includes a CRM dedupe-check node and a sequencer enroll node behind a human approval gate. Node count varies with your selections; the canvas is a preview and the JSON runs in your n8n.
             </p>
           </div>
 
@@ -734,8 +731,8 @@ export default function HowItWorksPage() {
       >
         <SectionHeading
           eyebrow="Production Readiness"
-          title="Automated Verification & Security Guarantees"
-          description="Every ROSTR agent package and MCP tool call is verified against deterministic schema, entitlement, and approval-gate test suites."
+          title="Automated Verification & Security Checks"
+          description="ROSTR agent packages and MCP tool calls are checked against schema, entitlement, approval-gate, and demo-labeling test suites."
         />
 
         <div

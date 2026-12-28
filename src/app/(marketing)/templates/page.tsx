@@ -43,8 +43,8 @@ const SIX_STEPS_CARDS = [
     question: "You reach out to a person, or their agent. Three ways to get them:",
     label: "FIND VIA",
     bullets: [
-      "Web search + LinkedIn: learn email syntax, guess, and test with MX verification",
-      "Data tool: ZoomInfo, Clay, Apollo and similar",
+      "Template guidance only: email syntax/MX checks run in your instance/tools, not in the wizard; no SMTP verification is included",
+      "Your own data tool account if you connect one (e.g. Apollo when selected); no Clay/Prospeo waterfall is included",
       "Already have them: bought a list? Ignore steps 1 and 2 (signal and company)",
     ],
     feeds: "Feeds -> 04 Research",
@@ -250,7 +250,7 @@ const SKILL_ZIPS = [
     slug: "prospect-step-3-contacts.zip",
     href: "/api/downloads/pae/skills-zips/prospect-step-3-contacts.zip",
     when: "Choosing or wiring a contact tool",
-    desc: "Covers provided contacts, provider HTTP (Clay/Apollo/ZoomInfo), and syntax + MX checks.",
+    desc: "Covers provided contacts and connecting your own provider (e.g. Apollo) in your instance; syntax/MX checks are template steps you run, not wizard verification.",
   },
   {
     name: "Step 04: Research",
@@ -476,11 +476,13 @@ export default function TemplatesPage() {
             maxWidth: 760,
           }}
         >
-          Download the ready-to-import 62-node <code>pae-main.json</code> and
+          Template mode: download the ready-to-import 62-node <code>pae-main.json</code> and
           6-node <code>pae-error-alert.json</code> n8n workflows, 8 modular AI
-          skills, and 4 guided setup prompts. Drafts by default (
+          skills, and 4 guided setup prompts, then run them in your own n8n
+          with your own CRM, data, sequencer, and LLM keys (BYOK). Drafts by default (
           <code>dry_run = true</code>, <code>outreach_mode = log_only</code>) so
-          nothing is ever sent until you flip the switch.
+          nothing is sent until you review, approve, and flip the switch.
+          This is a template you operate, not hosted sending.
         </p>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>

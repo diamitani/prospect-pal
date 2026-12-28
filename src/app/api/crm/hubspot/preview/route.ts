@@ -1,10 +1,14 @@
 /**
- * HubSpot write PREVIEW — never writes. Returns exact payload for human approval.
+ * HubSpot write PREVIEW — never writes. Returns exact payload for human
+ * approval, after a dedupe READ against HubSpot (vault token or Composio)
+ * so existing contacts are reported as duplicates, not re-created.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { TABLES } from "@/lib/db/tables";
 import { ownerOrFilter, requireUser } from "@/lib/harness/auth";
 import { getDb } from "@/lib/harness/db";
+import { getConnectionSecret } from "@/lib/connections/vault";
+import { searchHubSpotDuplicates } from "@/lib/crm/hubspot";
 
 export const runtime = "nodejs";
 
@@ -65,6 +69,25 @@ export async function POST(req: NextRequest) {
             : null,
     }));
 
+    // Dedupe read: skip/report contacts already in HubSpot.
+    const candidateEmails = contacts
+      .filter((c) => !c.skip_reason && c.email)
+      .map((c) => String(c.email));
+    const vaultHubSpot = await getConnectionSecret(auth.owner.userId, "hubspot").catch(
+      () => null
+    );
+    const dedupe = await searchHubSpotDuplicates({
+      emails: candidateEmails,
+      userId: auth.owner.userId,
+      vaultToken: vaultHubSpot?.secret ?? null,
+    });
+    const duplicateSet = new Set(dedupe.duplicateEmails);
+    for (const c of contacts) {
+      if (!c.skip_reason && c.email && duplicateSet.has(String(c.email).toLowerCase())) {
+        c.skip_reason = "duplicate_in_hubspot";
+      }
+    }
+
     const writable = contacts.filter((c) => !c.skip_reason && c.email);
     const skipped = contacts.filter((c) => c.skip_reason || !c.email);
 
@@ -75,6 +98,12 @@ export async function POST(req: NextRequest) {
       note: "No HubSpot write will occur until POST /api/crm/hubspot/approve with this preview id.",
       writable_count: writable.length,
       skipped_count: skipped.length,
+      dedupe: {
+        checked: dedupe.checked,
+        method: dedupe.method,
+        duplicate_emails: dedupe.duplicateEmails,
+        ...(dedupe.error ? { error: dedupe.error } : {}),
+      },
       contacts: writable,
       skipped,
     };

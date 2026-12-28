@@ -51,7 +51,7 @@ interface BentoItem {
   badge?: string;
 }
 
-// ── 9-Node Pipeline Definitions ──
+// ── Pipeline Preview Definitions (illustrative; compiled nodes vary by selections) ──
 const PIPELINE_NODES: PipelineNode[] = [
   {
     id: "01-trigger",
@@ -62,7 +62,7 @@ const PIPELINE_NODES: PipelineNode[] = [
     icon: Zap,
     binding: "n8n-nodes-base.cron",
     badge: "Ingest",
-    description: "Scheduled crons, CRM webhooks, or natural language prompts discover new prospects continuously without manual CSV exports.",
+    description: "Preview: the compiled workflow starts from a schedule, webhook, or list you provide in your own n8n instance.",
     outputPreview: "{\n  \"source\": \"apollo_search\",\n  \"batch_id\": \"b_99182\",\n  \"discovered\": 150,\n  \"status\": \"READY_FOR_CLEAN\"\n}",
   },
   {
@@ -80,37 +80,37 @@ const PIPELINE_NODES: PipelineNode[] = [
   {
     id: "03-crm-shield",
     step: 3,
-    title: "CRM Dedupe Shield",
-    subtitle: "Deal Collision Defense",
+    title: "CRM Dedupe Check",
+    subtitle: "Check Before Outreach",
     stage: "shield",
     icon: ShieldCheck,
     binding: "n8n-nodes-base.hubspot",
-    badge: "Zero-Collision",
-    description: "Active shields query Twenty CRM, HubSpot, and Salesforce in real-time. Automatically drops active opportunities, open accounts, and opt-outs.",
+    badge: "Dedupe Check",
+    description: "The compiler emits a CRM dedupe-check node: when your workflow runs in your n8n, it checks your connected CRM (e.g. Twenty, HubSpot, or Salesforce) for existing records before outreach. It is a check, not a guarantee.",
     outputPreview: "{\n  \"crm_check\": \"TWENTY_CRM\",\n  \"existing_account\": false,\n  \"open_opportunity\": false,\n  \"opted_out\": false,\n  \"decision\": \"PROCEED\"\n}",
   },
   {
-    id: "04-waterfall",
+    id: "04-apollo",
     step: 4,
-    title: "Waterfall Contact Reveal",
-    subtitle: "Multi-Source Enrichment",
+    title: "Apollo Contact Node (Optional)",
+    subtitle: "Only When You Select Apollo",
     stage: "data",
     icon: Search,
     binding: "n8n-nodes-base.apollo",
-    badge: "SMTP Verified",
-    description: "Cascades through Apollo, Clay, Prospeo, and Dropcontact to find verified work emails and direct dials with live SMTP bounce checks.",
-    outputPreview: "{\n  \"provider\": \"apollo_clay_waterfall\",\n  \"email\": \"s.jenkins@datadog.com\",\n  \"smtp_check\": \"VALID_DELIVERABLE\",\n  \"confidence\": 0.98\n}",
+    badge: "Your Apollo Key",
+    description: "When you select Apollo, the compiler emits an Apollo node that runs with your Apollo key in your instance. There is no Clay/Prospeo waterfall, and the wizard does not run SMTP verification.",
+    outputPreview: "{\n  \"provider\": \"apollo (your key, when selected)\",\n  \"email\": \"s.jenkins@example.com\",\n  \"verification\": \"not run by the wizard\"\n}",
   },
   {
     id: "05-research",
     step: 5,
     title: "Deep Account Research",
-    subtitle: "Company Telemetry",
+    subtitle: "Supplied Evidence",
     stage: "ai",
     icon: Globe,
     binding: "n8n-nodes-base.openai",
-    badge: "Telemetry",
-    description: "Autonomous agents scrape latest 10-K filings, open engineering job postings, tech stacks, and PR to extract specific buying triggers.",
+    badge: "BYOK / Template",
+    description: "Research step uses the signals and evidence you supply, plus your LLM key (BYOK) when configured. Without a key it is labeled template/demo mode.",
     outputPreview: "{\n  \"trigger\": \"Hiring 14 DevOps engineers for Kubernetes migration\",\n  \"tech_stack\": [\"AWS\", \"Kubernetes\", \"Terraform\"],\n  \"pain_point\": \"CI/CD pipeline bottleneck\"\n}",
   },
   {
@@ -122,7 +122,7 @@ const PIPELINE_NODES: PipelineNode[] = [
     icon: Sparkles,
     binding: "n8n-nodes-base.openai",
     badge: "Zero-Slop",
-    description: "Generates high-converting Problem-Agitate-Solution cold copy tailored to individual pain points with zero generic AI clichés.",
+    description: "Drafts 3-sentence Problem-Agitate-Solution copy with your LLM key (BYOK); without a key you get clearly labeled template copy to edit.",
     outputPreview: "{\n  \"hook\": \"Saw Datadog is scaling to 14 Kubernetes clusters this quarter.\",\n  \"agitate\": \"Most teams lose dev hours every week on manual drift checks.\",\n  \"solution\": \"Our engine auto-syncs configs in 3s without agent rebuilds.\"\n}",
   },
   {
@@ -134,7 +134,7 @@ const PIPELINE_NODES: PipelineNode[] = [
     icon: Database,
     binding: "n8n-nodes-base.hubspot",
     badge: "Auto-Sync",
-    description: "Creates or updates records in Twenty CRM or HubSpot with full enrichment dossiers, research summaries, and personalized email drafts.",
+    description: "Optional CRM sync node writes back to the CRM you connect in your own instance, using your credentials.",
     outputPreview: "{\n  \"upserted_id\": \"crm_rec_88319\",\n  \"synced_to\": \"Twenty CRM\",\n  \"fields_written\": 18,\n  \"stage\": \"Outbound_Ready\"\n}",
   },
   {
@@ -146,19 +146,19 @@ const PIPELINE_NODES: PipelineNode[] = [
     icon: Send,
     binding: "n8n-nodes-base.smartlead",
     badge: "Warm-Send",
-    description: "Enrolls contacts into Smartlead, Instantly, or native sequences with scheduled intervals, mailbox warm-up safety, and reply tracking.",
+    description: "The compiler emits a sequencer enroll node behind a human approval gate. Enrollment runs in your sequencer account (e.g. Smartlead or Instantly) with your keys; nothing enrolls until a human approves.",
     outputPreview: "{\n  \"sequencer\": \"Smartlead\",\n  \"campaign\": \"DevOps_Q4_Outbound\",\n  \"scheduled_for\": \"09:14 AM EST\",\n  \"mailbox_health\": \"99.4%\"\n}",
   },
   {
     id: "09-triage",
     step: 9,
     title: "Review & Error Triage",
-    subtitle: "Self-Healing Alerts",
+    subtitle: "Review Alerts",
     stage: "ops",
     icon: Activity,
     binding: "n8n-nodes-base.slack",
-    badge: "Telemetry",
-    description: "Slack/Discord notifications for human approval gates, real-time rate-limit warnings, and automated self-healing error triage.",
+    badge: "Review",
+    description: "Review/approval alerts for the human gate, plus execution errors surfaced from your connected n8n instance for you to fix.",
     outputPreview: "{\n  \"alert\": \"SLACK_WEBHOOK\",\n  \"status\": \"ENROLLED_SUCCESS\",\n  \"retry_count\": 0,\n  \"execution_time_ms\": 2840\n}",
   },
 ];
@@ -167,69 +167,69 @@ const PIPELINE_NODES: PipelineNode[] = [
 const BENTO_FEATURES: BentoItem[] = [
   {
     id: "bento-swarm",
-    title: "Autonomous 4-Agent Swarm",
+    title: "Guided Agent Workflow",
     category: "Architecture",
-    desc: "GTM Architect, CRM Dedupe Shield, PAS Copywriter, and Execution Analyst coordinate in a shared runtime to handle strategy, safety, copy, and ops.",
+    desc: "Architect, dedupe-check, copy, and execution-analyst steps are compiled into a workflow you review, approve, and run on your own stack.",
     icon: Cpu,
     stat: "4 Agents",
-    statLabel: "Continuous orchestration",
+    statLabel: "Human-approved steps",
     colSpan: "col-span-1 md:col-span-2",
     badge: "ROSTR v2",
   },
   {
     id: "bento-dedupe",
-    title: "CRM Dedupe & Deal Shield",
-    category: "Safety Shield",
-    desc: "Active shields query Twenty CRM, HubSpot, and Salesforce before outreach to prevent pitching existing clients or live pipeline deals.",
+    title: "CRM Dedupe Check",
+    category: "Safety Check",
+    desc: "Compiled dedupe-check node queries your connected CRM when the workflow runs, so existing records can be skipped before outreach.",
     icon: ShieldCheck,
-    stat: "0",
-    statLabel: "Collision incidents",
+    stat: "Check",
+    statLabel: "Before outreach",
     colSpan: "col-span-1",
-    badge: "Zero-Collision",
+    badge: "Dedupe Check",
   },
   {
     id: "bento-compiler",
     title: "Prompt-to-n8n Compiler",
     category: "Workflow Engine",
-    desc: "Compile production-grade workflow JSON from plain English prompts. Validated against real node schemas for n8n, Make, and Gumloop.",
+    desc: "Compile n8n workflow JSON from your wizard answers: dedupe-check node, sequencer enroll node with approval gate, and an Apollo node when you select Apollo.",
     icon: Workflow,
-    stat: "3 sec",
-    statLabel: "Prompt-to-JSON",
+    stat: "JSON",
+    statLabel: "n8n workflow output",
     colSpan: "col-span-1",
     badge: "Compiler",
   },
   {
     id: "bento-byok",
-    title: "Zero-Knowledge BYOK Security",
+    title: "BYOK: Your Keys, Your Instance",
     category: "Privacy & Vault",
-    desc: "Your API keys and credentials live entirely in your private instance or local environment. Prospect PAL never stores keys or sends emails on your behalf.",
+    desc: "AI copy uses your own LLM key (BYOK) in your instance. Without a key, copy is labeled template mode. Sending happens only from your connected sequencer/mailbox after approval.",
     icon: Lock,
-    stat: "100%",
-    statLabel: "Local key isolation",
+    stat: "BYOK",
+    statLabel: "Your LLM key",
     colSpan: "col-span-1 md:col-span-2",
-    badge: "100% BYOK",
+    badge: "BYOK",
   },
   {
-    id: "bento-waterfall",
-    title: "Waterfall Contact Cascade",
-    category: "Data Integrity",
-    desc: "Cascades through Apollo, Clay, Prospeo, and Dropcontact. Every email undergoes live MX and SMTP bounce checks before enrollment.",
+    id: "bento-apollo",
+    title: "Apollo Node, When Selected",
+    category: "Data Source",
+    desc: "Select Apollo and the compiler emits an Apollo node using your Apollo key. No Clay/Prospeo waterfall; the wizard does not verify emails by SMTP, so use your provider/sequencer verification.",
     icon: Search,
-    stat: "Live",
-    statLabel: "SMTP bounce checks",
+    stat: "Optional",
+    statLabel: "Apollo, your key",
     colSpan: "col-span-1",
-    badge: "Waterfall",
+    badge: "Apollo (optional)",
   },
   {
     id: "bento-telemetry",
-    title: "Real-Time Telemetry & Healing",
+    title: "Execution Review",
     category: "Ops & Observability",
-    desc: "Execution agents scan workflow runs by ID, detect node failure points, diagnose API rate limits, and provide automatic repair instructions.",
+    desc: "Review runs from your connected n8n instance, see which node failed, and fix credentials or rate limits in your own stack.",
     icon: Activity,
-    stat: "99.9%",
-    statLabel: "Execution reliability",
+    stat: "Review",
+    statLabel: "Your n8n runs",
     colSpan: "col-span-1 md:col-span-2",
-    badge: "Self-Healing",
+    badge: "Diagnostics",
   },
 ];
 
@@ -283,7 +283,7 @@ const PLAYGROUND_PRESETS: PlaygroundPreset[] = [
     offer: "Real-time ledger reconciliation engine eliminating month-end closing delays.",
     icp: "Fintechs & high-volume marketplaces doing $10M+ GMV on Stripe.",
     persona: "VP Finance, CFO, Head of Accounting.",
-    tools: "HubSpot + Clay + Instantly",
+    tools: "HubSpot + Apollo + Instantly",
     pasOutput: {
       hook: "Noticed PayFlow is expanding payment rails across Europe and North America.",
       agitate: "Cross-border settlement discrepancies usually force finance teams into 40-hour spreadsheet reconciliations.",
@@ -303,7 +303,7 @@ const PLAYGROUND_PRESETS: PlaygroundPreset[] = [
     offer: "HIPAA-compliant patient intake & chart automation for regional clinics.",
     icp: "10-100 provider healthcare practices and ambulatory clinics.",
     persona: "Chief Medical Officer, Clinical Director, Practice Manager.",
-    tools: "Twenty CRM + Prospeo + Smartlead",
+    tools: "Twenty CRM + Apollo + Smartlead",
     pasOutput: {
       hook: "Saw your practice added 3 new outpatient clinics across the tri-state area.",
       agitate: "Clinicians still lose 2 hours every evening manually inputting EHR intake notes.",
@@ -324,39 +324,39 @@ const PLAYGROUND_PRESETS: PlaygroundPreset[] = [
 const FAQS = [
   {
     category: "General",
-    q: "What makes Prospect PAL fundamentally different from Apollo, Clay, or Smartlead?",
-    a: "Those platforms are siloed point-solutions. You still have to manually link them with brittle Zapier zaps, write your own AI prompts, and risk emailing existing CRM clients. Prospect PAL is the autonomous orchestrator: it plans, shields, enriches, writes 3-sentence PAS emails, and compiles verified production n8n workflows in 3 seconds.",
+    q: "What makes Prospect PAL different from Apollo or Smartlead alone?",
+    a: "Apollo and Smartlead are point tools. Prospect PAL compiles the workflow that connects your stack: a CRM dedupe-check node, an Apollo node when you select Apollo (your key), BYOK AI copy or labeled template copy, and a sequencer enroll node behind a human approval gate, as n8n JSON you run in your own instance.",
   },
   {
     category: "Engine & AI",
     q: "How does the AI copywriter avoid sounding like generic AI slop?",
-    a: "Prospect PAL enforces the strict 3-sentence Problem-Agitate-Solution (PAS) architecture. It first scrapes company telemetry (10-Ks, open engineering roles, tech stacks) to identify actual friction, then articulates the pain in 3 tight, crisp sentences. Banned are clichés like 'I hope this email finds you well' or 'In today's fast-paced world'.",
+    a: "Copy follows a 3-sentence Problem-Agitate-Solution (PAS) structure built from the signals and evidence you supply. With your LLM key (BYOK) the model drafts it; without a key you get labeled template copy to edit. It does not scrape filings or invent research.",
   },
   {
     category: "CRM & Integrations",
-    q: "How does the Zero-Collision CRM Dedupe Shield work?",
-    a: "Before any contact is enriched or enrolled, Node 03 executes a real-time query against Twenty CRM, HubSpot, or Salesforce. If the domain has an open deal, an assigned rep, or an opt-out tag, the prospect is instantly dropped from the queue. Your active sales pipeline is 100% protected.",
+    q: "How does the CRM dedupe check work?",
+    a: "The compiler emits a dedupe-check node. When your workflow runs in your n8n instance, that node checks your connected CRM (e.g. Twenty, HubSpot, or Salesforce) for existing records so they can be skipped before enrollment. It reduces double-touches; it is not a zero-collision guarantee, and it only sees the CRM you connect.",
   },
   {
     category: "Security & BYOK",
-    q: "What does Zero-Knowledge Bring-Your-Own-Key (BYOK) mean for my data?",
-    a: "Your API keys (OpenAI, Claude, Apollo, Smartlead, HubSpot) are configured directly in your self-hosted instance or private environment. Prospect PAL never stores your customer data or API keys on external servers. You own the workflows, the data, and the execution logs permanently.",
+    q: "What does Bring-Your-Own-Key (BYOK) mean here?",
+    a: "AI copy runs on your own LLM key, and Apollo/CRM/sequencer nodes use your accounts in your n8n instance. Without an LLM key, copy falls back to clearly labeled template mode. You own the compiled workflow JSON and run it on your stack.",
   },
   {
     category: "General",
     q: "Do I need to be an n8n expert or coder to use this?",
-    a: "No. You answer a few simple campaign questions in natural language, or use our interactive copilot. The engine compiles the ready-to-run 9-node JSON workflow and provides 1-click deployment to self-hosted n8n, n8n Cloud, or Make.",
+    a: "No. You answer the wizard questions, preview the compiled workflow, then import the n8n JSON into your own n8n (self-hosted or Cloud), add your credentials, review every node, and approve before anything enrolls. Node count varies with your selections.",
   },
   {
     category: "Engine & AI",
     q: "Can I customize the workflow nodes after compilation?",
-    a: "Yes! Because Prospect PAL outputs standard n8n JSON, you can open it in any n8n canvas, edit nodes, add custom Python/JS code, plug in internal databases, or add custom approval channels.",
+    a: "Yes. The in-app canvas is a preview; the deliverable is standard n8n JSON you open in your own n8n canvas, edit nodes, and connect your credentials there.",
   },
 ];
 
 export default function HomePage() {
   // State
-  const [activeNodeIndex, setActiveNodeIndex] = useState<number>(2); // Start on CRM Dedupe Shield
+  const [activeNodeIndex, setActiveNodeIndex] = useState<number>(2); // Start on CRM Dedupe Check
   const [activePlaygroundIndex, setActivePlaygroundIndex] = useState<number>(0);
   const [copiedSnippet, setCopiedSnippet] = useState<boolean>(false);
   const [billingPeriod, setBillingPeriod] = useState<"annual" | "monthly">("annual");
@@ -413,7 +413,7 @@ export default function HomePage() {
           v2.4 Release
         </span>
         <span>
-          <strong>Twenty CRM & n8n Cloud Integration Live.</strong> Compile verified outbound flows in seconds.
+          <strong>Connect your own instance.</strong> Compile an outbound workflow for your CRM, sequencer, and LLM keys.
         </span>
         <a
           href="#pipeline"
@@ -579,7 +579,7 @@ export default function HomePage() {
                 transition: "color 0.15s",
               }}
             >
-              Live Copilot
+              Sample Preview
             </a>
             <a
               href="#pricing"
@@ -638,7 +638,7 @@ export default function HomePage() {
                 transition: "transform 0.15s, background 0.15s",
               }}
             >
-              Deploy Agent <ArrowRight size={14} />
+              Build My Workflow <ArrowRight size={14} />
             </Link>
           </div>
         </div>
@@ -717,7 +717,7 @@ export default function HomePage() {
             margin: "0 0 36px",
           }}
         >
-          Turn any ICP brief into a 5-pillar, zero-collision outbound engine in 3 seconds. Verified leads, deep company research, personalized PAS copy, and live CRM shields.
+          Turn an ICP brief into a compiled n8n outbound workflow for your own stack: CRM dedupe-check node, Apollo node when you select Apollo, BYOK AI copy (or labeled template copy), and a sequencer enroll node behind a human approval gate.
         </p>
 
         {/* CTA Buttons */}
@@ -747,7 +747,7 @@ export default function HomePage() {
               boxShadow: "0 4px 14px rgba(20, 20, 45, 0.22)",
             }}
           >
-            Deploy Outbound Agent <ArrowRight size={16} />
+            Build My Workflow <ArrowRight size={16} />
           </Link>
           <a
             href="#pipeline"
@@ -766,7 +766,7 @@ export default function HomePage() {
               boxShadow: "0 1px 3px rgba(16, 27, 45, 0.04)",
             }}
           >
-            <Play size={15} fill="#14142D" /> Explore 9-Node Pipeline
+            <Play size={15} fill="#14142D" /> Explore Pipeline Preview
           </a>
         </div>
 
@@ -783,7 +783,7 @@ export default function HomePage() {
               fontFamily: "var(--font-mono, monospace)",
             }}
           >
-            Trusted by modern revenue teams, founders, and growth agencies
+            Works with the stack you already run (your accounts and keys)
           </p>
           <div
             style={{
@@ -796,12 +796,11 @@ export default function HomePage() {
             }}
           >
             {[
-              { name: "Twenty CRM", tag: "Native Sync" },
-              { name: "HubSpot", tag: "CRM Shield" },
+              { name: "Twenty CRM", tag: "Dedupe Check" },
+              { name: "HubSpot", tag: "Dedupe Check" },
               { name: "n8n Cloud", tag: "Engine" },
-              { name: "Apollo.io", tag: "275M Contacts" },
+              { name: "Apollo.io", tag: "When Selected" },
               { name: "Smartlead", tag: "Sequencer" },
-              { name: "Clay", tag: "Waterfall" },
               { name: "Anthropic Claude", tag: "BYOK AI" },
             ].map((stack) => (
               <div
@@ -873,7 +872,7 @@ export default function HomePage() {
                     border: "1px solid rgba(20, 20, 45, 0.06)",
                   }}
                 >
-                  prospect-pal.engine/live-pipeline/v2.4
+                  prospect-pal / pipeline-preview (sample)
                 </span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -889,10 +888,10 @@ export default function HomePage() {
                   }}
                 >
                   <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10B981" }} />
-                  RUNNING · 0 ERRORS
+                  PREVIEW · SAMPLE DATA
                 </span>
                 <span style={{ fontSize: 11, color: "#7E8B9B", fontFamily: "var(--font-mono, monospace)" }}>
-                  LATENCY: 2.8s
+                  NOT A LIVE RUN
                 </span>
               </div>
             </div>
@@ -918,20 +917,20 @@ export default function HomePage() {
               </div>
               <div style={{ background: "#FFFFFF", padding: "16px 20px" }}>
                 <div style={{ fontSize: 11, color: "#7E8B9B", textTransform: "uppercase", letterSpacing: "0.05em", fontFamily: "var(--font-mono, monospace)" }}>
-                  CRM Shield Status
+                  CRM Dedupe Check
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 800, color: "#10B981", marginTop: 4, display: "flex", alignItems: "baseline", gap: 6 }}>
-                  0 Collisions
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#58718A" }}>Twenty & HubSpot</span>
+                  Node Emitted
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#58718A" }}>checks your connected CRM at run time</span>
                 </div>
               </div>
               <div style={{ background: "#FFFFFF", padding: "16px 20px" }}>
                 <div style={{ fontSize: 11, color: "#7E8B9B", textTransform: "uppercase", letterSpacing: "0.05em", fontFamily: "var(--font-mono, monospace)" }}>
-                  Waterfall Deliverability
+                  Apollo Node
                 </div>
                 <div style={{ fontSize: 24, fontWeight: 800, color: "#2563EB", marginTop: 4, display: "flex", alignItems: "baseline", gap: 6 }}>
-                  Live
-                  <span style={{ fontSize: 12, fontWeight: 600, color: "#58718A" }}>SMTP verified per lead</span>
+                  Optional
+                  <span style={{ fontSize: 12, fontWeight: 600, color: "#58718A" }}>only when you select Apollo; no SMTP verify in wizard</span>
                 </div>
               </div>
               <div style={{ background: "#FFFFFF", padding: "16px 20px" }}>
@@ -950,10 +949,10 @@ export default function HomePage() {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
                 <div>
                   <h3 style={{ fontSize: 16, fontWeight: 700, color: "#14142D", margin: "0 0 4px" }}>
-                    Active 9-Node Production Pipeline
+                    Pipeline Preview (Canvas Preview)
                   </h3>
                   <p style={{ fontSize: 13, color: "#58718A", margin: 0 }}>
-                    Click any node to inspect live logic, JSON bindings, and telemetry output.
+                    Sample preview only: click a node to see what the compiler emits. Your compiled node set varies with your selections; edit and run the JSON in your own n8n.
                   </p>
                 </div>
                 <span
@@ -967,7 +966,7 @@ export default function HomePage() {
                     fontFamily: "var(--font-mono, monospace)",
                   }}
                 >
-                  Node {selectedNode.step} of 9 Selected
+                  Preview node {selectedNode.step} of {PIPELINE_NODES.length}
                 </span>
               </div>
 
@@ -1094,7 +1093,7 @@ export default function HomePage() {
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, borderBottom: "1px solid rgba(255, 255, 255, 0.1)", paddingBottom: 6 }}>
-                    <span style={{ color: "#7E8B9B", fontSize: 11 }}>OUTPUT TELEMETRY</span>
+                    <span style={{ color: "#7E8B9B", fontSize: 11 }}>SAMPLE OUTPUT (PREVIEW)</span>
                     <button
                       onClick={handleCopyJson}
                       style={{
@@ -1156,10 +1155,10 @@ export default function HomePage() {
             </div>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "#14142D" }}>
-                CRM Dedupe Shield
+                CRM Dedupe Check
               </div>
               <div style={{ fontSize: 11, color: "#58718A" }}>
-                100% active deals protected · 0 collisions
+                Checks your connected CRM at run time
               </div>
             </div>
           </div>
@@ -1248,7 +1247,7 @@ export default function HomePage() {
               maxWidth: "960px",
             }}
           >
-            Prospect PAL is an autonomous outbound engineering platform for founders and modern revenue teams that replaces brittle 8-tool stacks with self-healing, zero-collision GTM agent pipelines.
+            Prospect PAL compiles outbound workflows for founders and revenue teams to review, approve, and run on their own CRM, sequencer, data, and LLM accounts.
           </h2>
 
           <div
@@ -1264,25 +1263,25 @@ export default function HomePage() {
               {
                 title: "1. Ingest & Cron",
                 sub: "Automated Lead Capture",
-                desc: "Discover decision-makers matching exact hiring, tech, and funding signals.",
+                desc: "Start from your ICP, list, or signals; add an Apollo node when you select Apollo.",
                 color: "#2563EB",
               },
               {
-                title: "2. CRM Dedupe Shield",
-                sub: "Zero-Collision Guarantee",
-                desc: "Real-time check across Twenty CRM, HubSpot, and Salesforce before outreach.",
+                title: "2. CRM Dedupe Check",
+                sub: "Check Before Outreach",
+                desc: "Compiled node checks your connected CRM (e.g. Twenty, HubSpot, Salesforce) when the workflow runs.",
                 color: "#10B981",
               },
               {
                 title: "3. Deep PAS Research",
                 sub: "3-Sentence Precision",
-                desc: "Hyper-personalized Problem-Agitate-Solution letters tailored to individual pain points.",
+                desc: "3-sentence PAS drafts from your supplied evidence, via your LLM key or labeled template mode.",
                 color: "#6366F1",
               },
               {
                 title: "4. Sequence Send",
                 sub: "Smart Mailbox Safety",
-                desc: "Automatic enrollment into Smartlead/Instantly with reply tracking & self-healing.",
+                desc: "Sequencer enroll node (your Smartlead/Instantly account) behind a human approval gate.",
                 color: "#D97706",
               },
             ].map((pillar) => (
@@ -1353,7 +1352,7 @@ export default function HomePage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
 
-          {/* Card 1: CRM Dedupe Shield */}
+          {/* Card 1: CRM Dedupe Check */}
           <div
             style={{
               background: "#FFFFFF",
@@ -1379,19 +1378,19 @@ export default function HomePage() {
                   marginBottom: 8,
                 }}
               >
-                DEAL SAFETY & PIPELINE SHIELD
+                CRM DEDUPE CHECK
               </div>
               <h3 style={{ fontSize: 28, fontWeight: 800, color: "#14142D", margin: "0 0 16px", letterSpacing: "-0.02em" }}>
-                See where your pipeline is heading before an SDR burns a deal.
+                Check existing CRM records before outreach.
               </h3>
               <p style={{ fontSize: 15, lineHeight: 1.6, color: "#58718A", marginBottom: 24 }}>
-                Active shields query Twenty CRM, HubSpot, and Salesforce in real-time. If an account has an active proposal, an assigned executive owner, or an opt-out tag, the prospect is automatically dropped before enrollment.
+                The compiler emits a dedupe-check node. When your workflow runs in your n8n, it checks the CRM you connected (e.g. Twenty, HubSpot, or Salesforce) for existing records so they can be skipped before enrollment. It only sees that CRM and is not a guarantee.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {[
-                  "No double-touch incidents on existing customer accounts",
-                  "Automatic sync with Twenty CRM and HubSpot deal stages",
-                  "Prevents SDR collisions across overlapping territories",
+                  "Skip records already in your connected CRM",
+                  "Runs in your instance with your CRM credentials",
+                  "Human approval gate before any enrollment",
                 ].map((item) => (
                   <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#35363B" }}>
                     <div style={{ width: 18, height: 18, borderRadius: "50%", background: "rgba(16, 185, 129, 0.12)", color: "#10B981", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -1413,13 +1412,13 @@ export default function HomePage() {
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 700, color: "#14142D", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span>REAL-TIME SHIELD INSPECTION</span>
-                <span style={{ color: "#10B981", fontFamily: "var(--font-mono, monospace)", fontSize: 11 }}>ACTIVE · 100% SHIELDED</span>
+                <span>SAMPLE DEDUPE-CHECK OUTPUT (PREVIEW)</span>
+                <span style={{ color: "#10B981", fontFamily: "var(--font-mono, monospace)", fontSize: 11 }}>PREVIEW · SAMPLE</span>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {[
                   { name: "Acme Corp (Sarah Jenkins)", status: "PASSED", note: "No active deal · Cold ICP match", bg: "rgba(16, 185, 129, 0.1)", text: "#10B981" },
-                  { name: "GlobalTech (Mark Alvarez)", status: "SHIELDED", note: "Stage: Proposal Sent ($45k ARR)", bg: "rgba(239, 68, 68, 0.1)", text: "#EF4444" },
+                  { name: "GlobalTech (Mark Alvarez)", status: "SKIP (EXISTS IN CRM)", note: "Stage: Proposal Sent ($45k ARR)", bg: "rgba(239, 68, 68, 0.1)", text: "#EF4444" },
                   { name: "CloudBase (Elena Rostova)", status: "PASSED", note: "Twenty CRM clean · Tier 1 target", bg: "rgba(16, 185, 129, 0.1)", text: "#10B981" },
                   { name: "Nexus AI (David Chen)", status: "EXCLUDED", note: "Opted-out 45 days ago", bg: "rgba(245, 158, 11, 0.1)", text: "#D97706" },
                 ].map((lead) => (
@@ -1448,7 +1447,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Card 2: Waterfall Contact Reveal */}
+          {/* Card 2: Apollo Node (When Selected) */}
           <div
             style={{
               background: "#FFFFFF",
@@ -1474,19 +1473,19 @@ export default function HomePage() {
                   marginBottom: 8,
                 }}
               >
-                DATA REVEAL & VERIFICATION
+                APOLLO NODE (WHEN SELECTED)
               </div>
               <h3 style={{ fontSize: 28, fontWeight: 800, color: "#14142D", margin: "0 0 16px", letterSpacing: "-0.02em" }}>
-                Surfaces verified work emails without data waste.
+                Add Apollo only when you choose it.
               </h3>
               <p style={{ fontSize: 15, lineHeight: 1.6, color: "#58718A", marginBottom: 24 }}>
-                Stop paying for bad data or bouncing on single-provider lookups. Prospect PAL executes a tiered waterfall across Apollo, Clay, Prospeo, and Dropcontact, then validates SMTP handshakes live.
+                When you select Apollo, the compiler emits an Apollo node that runs with your Apollo key in your instance. There is no Clay/Prospeo waterfall, and the wizard does not run SMTP verification; verify emails with your data provider or sequencer.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {[
-                  "Live SMTP and MX checks on every email before it sends",
-                  "Multi-source fallback cascade preserves API credit spend",
-                  "Direct MX and mailbox ping checks prevent spam-trap hits",
+                  "Apollo node emitted only when you select Apollo",
+                  "Uses your Apollo account and credits",
+                  "No SMTP verification in the wizard; verify in your provider/sequencer",
                 ].map((item) => (
                   <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#35363B" }}>
                     <div style={{ width: 18, height: 18, borderRadius: "50%", background: "rgba(37, 99, 235, 0.1)", color: "#2563EB", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -1509,20 +1508,20 @@ export default function HomePage() {
               }}
             >
               <div style={{ fontSize: 12, fontWeight: 700, color: "#8DA2FB", marginBottom: 14 }}>
-                {"// WATERFALL ENRICHMENT CASCADE"}
+                {"// APOLLO NODE (PREVIEW, SAMPLE)"}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12 }}>
                 <div style={{ background: "rgba(255, 255, 255, 0.05)", padding: "10px 12px", borderRadius: 8, borderLeft: "3px solid #2563EB" }}>
                   <div style={{ color: "#93C5FD" }}>STEP 1: Apollo Search API</div>
-                  <div style={{ color: "#64748B", fontSize: 11 }}>Found 14 candidates · Matched persona VP Engineering</div>
+                  <div style={{ color: "#64748B", fontSize: 11 }}>Sample preview output, not a live search</div>
                 </div>
                 <div style={{ background: "rgba(255, 255, 255, 0.05)", padding: "10px 12px", borderRadius: 8, borderLeft: "3px solid #6366F1" }}>
-                  <div style={{ color: "#C0ADFF" }}>STEP 2: Clay Waterfall Enrichment</div>
-                  <div style={{ color: "#64748B", fontSize: 11 }}>Primary reveal verified via Dropcontact fallback</div>
+                  <div style={{ color: "#C0ADFF" }}>STEP 2: CRM Dedupe Check</div>
+                  <div style={{ color: "#64748B", fontSize: 11 }}>Skip records already in your connected CRM</div>
                 </div>
                 <div style={{ background: "rgba(255, 255, 255, 0.05)", padding: "10px 12px", borderRadius: 8, borderLeft: "3px solid #10B981" }}>
-                  <div style={{ color: "#86EFAC" }}>STEP 3: Live SMTP & MX Verification</div>
-                  <div style={{ color: "#10B981", fontSize: 11 }}>250 OK: Mailbox active · Deliverability Score 98%</div>
+                  <div style={{ color: "#86EFAC" }}>STEP 3: Approval Gate, Then Enroll</div>
+                  <div style={{ color: "#10B981", fontSize: 11 }}>Human approves before the sequencer enroll node runs</div>
                 </div>
               </div>
             </div>
@@ -1560,11 +1559,11 @@ export default function HomePage() {
                 No more generic AI spam. Real research, 3 sentences.
               </h3>
               <p style={{ fontSize: 15, lineHeight: 1.6, color: "#58718A", marginBottom: 24 }}>
-                Recipients delete 5-paragraph AI templates instantly. Prospect PAL analyzes public filings, GitHub commits, and tech stacks to draft tight, respectful 3-sentence Problem-Agitate-Solution notes that actually earn responses.
+                Draft tight 3-sentence Problem-Agitate-Solution notes from the evidence you supply. AI copy uses your LLM key (BYOK); without a key, clearly labeled template copy is used instead.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {[
-                  "Problem: Cites concrete company initiatives or hiring bottlenecks",
+                  "Problem: cites the signal or evidence you supplied",
                   "Agitate: Highlights the immediate cost of inaction",
                   "Solution: Low-friction ask with zero pushy sales tropes",
                 ].map((item) => (
@@ -1600,7 +1599,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Card 4: Self-Healing Execution & Error Triage */}
+          {/* Card 4: Execution Review */}
           <div
             style={{
               background: "#FFFFFF",
@@ -1626,19 +1625,19 @@ export default function HomePage() {
                   marginBottom: 8,
                 }}
               >
-                OPS & TELEMETRY
+                OPS & REVIEW
               </div>
               <h3 style={{ fontSize: 28, fontWeight: 800, color: "#14142D", margin: "0 0 16px", letterSpacing: "-0.02em" }}>
-                Execution diagnostics that never fail silently.
+                See failures in your own instance.
               </h3>
               <p style={{ fontSize: 15, lineHeight: 1.6, color: "#58718A", marginBottom: 24 }}>
-                Workflows break when APIs change, rate limits trigger, or credentials expire. Prospect PAL&apos;s Execution Analyst agent parses runData telemetry in real time, diagnoses root causes, and deploys automatic circuit-breaker retries.
+                Workflows break when APIs change, rate limits trigger, or credentials expire. Review execution errors from your connected n8n instance and fix the node, credential, or limit in your stack; nothing auto-repairs or re-sends on its own.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {[
-                  "Automatic exponential backoff on 429 rate limit errors",
-                  "Slack & Discord alerts for Human-in-the-Loop approval gates",
-                  "One-click post-mortem analysis and auto-repair generation",
+                  "Rate-limit and credential errors surfaced for review",
+                  "Human approval gate before enrollment",
+                  "Execution review against your connected instance",
                 ].map((item) => (
                   <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "#35363B" }}>
                     <div style={{ width: 18, height: 18, borderRadius: "50%", background: "rgba(217, 119, 6, 0.12)", color: "#D97706", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -1662,15 +1661,15 @@ export default function HomePage() {
               }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, borderBottom: "1px solid rgba(255, 255, 255, 0.1)", paddingBottom: 8 }}>
-                <span style={{ color: "#E2E8F0" }}>EXECUTION ANALYST TELEMETRY</span>
-                <span style={{ color: "#10B981" }}>HEALED: 0 FAILURES</span>
+                <span style={{ color: "#E2E8F0" }}>SAMPLE EXECUTION LOG (PREVIEW)</span>
+                <span style={{ color: "#10B981" }}>SAMPLE ONLY</span>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ color: "#64748B" }}>[10:14:22] Run 88319 started for batch 120</div>
                 <div style={{ color: "#FBBF24" }}>[10:14:23] WARN: Apollo API 429 RateLimit detected</div>
-                <div style={{ color: "#60A5FA" }}>[10:14:23] ACTION: Backoff scheduled (wait 1200ms)</div>
-                <div style={{ color: "#34D399" }}>[10:14:25] RETRY: Node 04 resolved successfully (200 OK)</div>
-                <div style={{ color: "#34D399" }}>[10:14:28] ENROLLED: 98 verified prospects sent to Smartlead</div>
+                <div style={{ color: "#60A5FA" }}>[sample] ACTION: flagged for operator review</div>
+                <div style={{ color: "#34D399" }}>[sample] Operator fixes limit/credential, then re-runs</div>
+                <div style={{ color: "#34D399" }}>[sample] After human approval, enroll node runs in your sequencer</div>
               </div>
             </div>
           </div>
@@ -1841,7 +1840,7 @@ export default function HomePage() {
               marginBottom: 12,
             }}
           >
-            INTERACTIVE AGENT COPILOT
+            SAMPLE PREVIEW (DEMO DATA)
           </div>
           <h2
             style={{
@@ -1852,10 +1851,10 @@ export default function HomePage() {
               margin: "0 0 16px",
             }}
           >
-            Watch the Agent compile in real time.
+            Preview sample campaigns.
           </h2>
           <p style={{ fontSize: 16, color: "#58718A", maxWidth: "600px", margin: "0 auto" }}>
-            Pick a sample ICP below to see how Prospect PAL synthesizes personas, rules, and copy. To run it on your own offer, open the free wizard demo.
+            These are labeled sample presets with illustrative numbers, not live runs or results. To build for your own offer, open the wizard and connect your instance and keys.
           </p>
         </div>
 
@@ -1959,13 +1958,13 @@ export default function HomePage() {
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <div style={{ background: "#F5F7FA", padding: "12px", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: 11, color: "#7E8B9B" }}>Discovered / Shielded</div>
+                <div style={{ fontSize: 11, color: "#7E8B9B" }}>Sample: Discovered / Deduped</div>
                 <div style={{ fontSize: 16, fontWeight: 800, color: "#14142D", marginTop: 2 }}>
                   {selectedPreset.metrics.discovered} / <span style={{ color: "#EF4444" }}>-{selectedPreset.metrics.shielded}</span>
                 </div>
               </div>
               <div style={{ background: "#F5F7FA", padding: "12px", borderRadius: 8, textAlign: "center" }}>
-                <div style={{ fontSize: 11, color: "#7E8B9B" }}>Est. Reply Rate</div>
+                <div style={{ fontSize: 11, color: "#7E8B9B" }}>Sample Reply Rate (illustrative)</div>
                 <div style={{ fontSize: 16, fontWeight: 800, color: "#10B981", marginTop: 2 }}>
                   {selectedPreset.metrics.estimatedReplyRate}
                 </div>
@@ -1979,11 +1978,11 @@ export default function HomePage() {
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#10B981" }} />
                 <span style={{ fontSize: 12, fontWeight: 700, color: "#14142D", fontFamily: "var(--font-mono, monospace)" }}>
-                  GENERATED 3-SENTENCE PAS OUTBOUND
+                  SAMPLE 3-SENTENCE PAS DRAFT
                 </span>
               </div>
               <span style={{ fontSize: 11, color: "#10B981", fontWeight: 700, fontFamily: "var(--font-mono, monospace)" }}>
-                COMPILED IN 3.2s
+                SAMPLE / TEMPLATE
               </span>
             </div>
 
@@ -2037,7 +2036,7 @@ export default function HomePage() {
                 Compile My Own Workflow <ArrowRight size={14} />
               </Link>
               <span style={{ fontSize: 12, color: "#7E8B9B" }}>
-                Generates validated n8n JSON & CRM shields.
+                Compiles n8n JSON with a dedupe-check node and approval-gated enroll node.
               </span>
             </div>
           </div>
@@ -2183,7 +2182,7 @@ export default function HomePage() {
               <div style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: "1px solid rgba(20, 20, 45, 0.08)", paddingTop: 20 }}>
                 {[
                   "Full Agent Skill Package (.agents/skills)",
-                  "5 production n8n JSON templates",
+                  "5 n8n JSON templates (template mode, run in your instance)",
                   "3-sentence PAS prompt catalog",
                   "Zero cloud runtime dependencies",
                   "Runs locally in Cursor, Claude Code, or Antigravity",
@@ -2263,17 +2262,17 @@ export default function HomePage() {
                 <span style={{ fontSize: 13, color: "#7E8B9B" }}>/ month</span>
               </div>
               <p style={{ fontSize: 14, color: "#58718A", lineHeight: 1.5, margin: "0 0 24px" }}>
-                For scaling revenue teams & active campaigns. Unlimited campaign generation with master compiler and live execution triage.
+                For scaling revenue teams & active campaigns. Unlimited campaign workflow generation with the compiler and execution review for your connected instance.
               </p>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 12, borderTop: "1px solid rgba(20, 20, 45, 0.08)", paddingTop: 20 }}>
                 {[
-                  "Unlimited 9-node campaign generation",
-                  "Twenty CRM, HubSpot & Salesforce sync",
-                  "Execution Analyst real-time run telemetry",
-                  "Waterfall data adapter (Apollo + Clay)",
-                  "Smartlead & Instantly sequence enrollment",
-                  "100% BYOK key isolation guarantee",
+                  "Unlimited campaign workflow generation (nodes vary by selections)",
+                  "CRM dedupe-check node for your connected CRM",
+                  "Execution review for your connected n8n instance",
+                  "Apollo node when you select Apollo (your key; no Clay/Prospeo waterfall)",
+                  "Sequencer enroll node with human approval gate (your account)",
+                  "BYOK AI copy with your LLM key; template mode labeled",
                 ].map((feat) => (
                   <div key={feat} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#14142D", fontWeight: 500 }}>
                     <Check size={14} color="#2563EB" strokeWidth={2.5} />
@@ -2558,7 +2557,7 @@ export default function HomePage() {
               margin: "0 auto 40px",
             }}
           >
-            Prospect PAL keeps your ICP targeting, copy, and CRM sync crystal clear. Deploy in 3 minutes.
+            Compile the workflow, preview every node, connect your instance and keys, and approve before anything enrolls.
           </p>
 
           <div
@@ -2586,7 +2585,7 @@ export default function HomePage() {
                 boxShadow: "0 4px 16px rgba(37, 99, 235, 0.4)",
               }}
             >
-              Deploy Outbound Agent <ArrowRight size={16} />
+              Build My Workflow <ArrowRight size={16} />
             </Link>
             <Link
               href="/packages"
@@ -2649,7 +2648,7 @@ export default function HomePage() {
               </span>
             </div>
             <p style={{ fontSize: 13, lineHeight: 1.6, color: "#58718A", maxWidth: "300px", margin: "0 0 20px" }}>
-              Autonomous GTM & Outbound Agent Engine. Turning ICP briefs into production-grade, zero-collision outbound pipelines.
+              Outbound workflow compiler. Turning ICP briefs into n8n workflows you review, approve, and run on your own stack.
             </p>
             <div
               style={{
@@ -2666,7 +2665,7 @@ export default function HomePage() {
               }}
             >
               <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10B981" }} />
-              All Systems Operational · v2.4
+              Preview/sample data is labeled where shown
             </div>
           </div>
 
@@ -2677,8 +2676,8 @@ export default function HomePage() {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
               <a href="#pipeline" style={{ color: "#58718A", textDecoration: "none" }}>5-Pillar Pipeline</a>
-              <a href="#manifesto" style={{ color: "#58718A", textDecoration: "none" }}>CRM Dedupe Shield</a>
-              <a href="#playground" style={{ color: "#58718A", textDecoration: "none" }}>Live Copilot</a>
+              <a href="#manifesto" style={{ color: "#58718A", textDecoration: "none" }}>CRM Dedupe Check</a>
+              <a href="#playground" style={{ color: "#58718A", textDecoration: "none" }}>Sample Preview</a>
               <a href="#bento" style={{ color: "#58718A", textDecoration: "none" }}>Bento Features</a>
               <Link href="/templates" style={{ color: "#58718A", textDecoration: "none" }}>Workflow Templates</Link>
             </div>
@@ -2704,7 +2703,7 @@ export default function HomePage() {
               Security & Legal
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13 }}>
-              <span style={{ color: "#58718A" }}>100% BYOK Isolation</span>
+              <span style={{ color: "#58718A" }}>BYOK: your LLM key</span>
               <span style={{ color: "#58718A" }}>Zero Data Storage</span>
               <Link href="/terms" style={{ color: "#58718A", textDecoration: "none" }}>Terms of Service</Link>
               <Link href="/privacy" style={{ color: "#58718A", textDecoration: "none" }}>Privacy Policy</Link>
@@ -2731,7 +2730,7 @@ export default function HomePage() {
           <div>© 2026 Prospect PAL LLC. All rights reserved.</div>
           <div style={{ display: "flex", gap: 20 }}>
             <span>Built with Site Empire OS</span>
-            <span>WCAG 2.2 AA Compliant</span>
+            <span>Sample/preview data is labeled</span>
           </div>
         </div>
       </footer>

@@ -38,6 +38,17 @@ const STEPS_META: WizardStepMeta[] = [
   { number: 4, title: "Routine & Workflow Generation", shortLabel: "4. Generation" },
 ];
 
+// Stable per-browser Composio entity id (no login needed)
+function getEntityId(): string {
+  if (typeof window === "undefined") return "anon";
+  let id = window.localStorage.getItem("pp_entity");
+  if (!id) {
+    id = `pp_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    window.localStorage.setItem("pp_entity", id);
+  }
+  return id;
+}
+
 export default function WizardPage() {
   const [currentStep, setCurrentStep] = useState<number>(1);
 
@@ -47,6 +58,8 @@ export default function WizardPage() {
   const [offer, setOffer] = useState<string>("Automated Kubernetes cost optimization reducing AWS bills by 35%");
   const [icp, setIcp] = useState<string>("Series A-C B2B SaaS companies with 50-500 employees running AWS EKS");
   const [personas, setPersonas] = useState<string>("VP of Engineering, Head of Infrastructure, DevOps Lead");
+  const [pain, setPain] = useState<string>("cloud bills keep climbing while nobody owns Kubernetes cost");
+  const [product, setProduct] = useState<string>("CloudVortex");
   const [triggers, setTriggers] = useState<string>("Hiring DevOps engineers, scaling multi-region clusters, AWS cloud cost spike");
   const [pastedBrief, setPastedBrief] = useState<string>("");
   const [signalSource, setSignalSource] = useState<string>(DEFAULT_SIGNAL_SOURCE);
@@ -75,7 +88,7 @@ export default function WizardPage() {
     trigger: "cron",
     crm: "twenty",
     dataTool: "apollo",
-    aiEngine: "claude",
+    aiEngine: "anthropic",
     sequencer: "smartlead",
     alertChannel: "slack",
     approvalPolicy: "approval",
@@ -86,6 +99,18 @@ export default function WizardPage() {
   const [generationOutput, setGenerationOutput] = useState<GeneratedRoutineResult | null>(null);
   const [activeResultTab, setActiveResultTab] = useState<"pas" | "n8n" | "skill" | "dossier">("pas");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  // Optional one-off LLM key: session state only, never stored, sent only to
+  // our own /api/pal/build-routine route. Signed-in users can instead save a
+  // key in Settings -> Connections and leave this blank.
+  const [llmKey, setLlmKey] = useState<string>("");
+  const [deployState, setDeployState] = useState<
+    | { kind: "idle" }
+    | { kind: "deploying" }
+    | { kind: "ok"; message: string; workflowUrl?: string }
+    | { kind: "unauth" }
+    | { kind: "no_connection"; message: string }
+    | { kind: "error"; message: string }
+  >({ kind: "idle" });
 
   // Step Navigation Handlers (Never stuck, free jumping)
   const handleNext = () => {
@@ -128,33 +153,29 @@ export default function WizardPage() {
       setOffer("Automated Kubernetes cost optimization reducing AWS bills by 35%");
       setIcp("Series A-C B2B SaaS companies with 50-500 employees running AWS EKS");
       setPersonas("VP Engineering, Head of Infrastructure, DevOps Lead");
+      setPain("cloud bills keep climbing while nobody owns Kubernetes cost");
+      setProduct("CloudVortex");
       setTriggers("Scaling multi-region EKS clusters, hiring DevOps engineers");
     } else if (presetName === "fintech") {
       setCompanyName("PayFlow AI");
       setOffer("Real-time ledger reconciliation engine eliminating month-end closing delays");
       setIcp("Fintechs & high-volume marketplaces doing $10M+ GMV on Stripe");
       setPersonas("VP Finance, CFO, Head of Accounting");
+      setPain("month-end close drags because ledger reconciliation is manual");
+      setProduct("PayFlow AI");
       setTriggers("Expanding payment rails, multi-currency settlement bottlenecks");
     } else if (presetName === "healthcare") {
       setCompanyName("ClinicaSync");
       setOffer("HIPAA-compliant patient intake & chart automation for regional clinics");
       setIcp("10-100 provider healthcare practices and ambulatory clinics");
       setPersonas("Chief Medical Officer, Clinical Director, Practice Manager");
+      setPain("clinicians lose hours to intake paperwork and charting");
+      setProduct("ClinicaSync");
       setTriggers("Opening new outpatient locations, EHR documentation fatigue");
     }
   };
 
   // Trigger Backend Generation
-  // Stable per-browser Composio entity id (no login needed)
-  const getEntityId = (): string => {
-    if (typeof window === "undefined") return "anon";
-    let id = window.localStorage.getItem("pp_entity");
-    if (!id) {
-      id = `pp_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-      window.localStorage.setItem("pp_entity", id);
-    }
-    return id;
-  };
 
   // Which of the selected tools Composio can connect for you
   const COMPOSIO_SUPPORTED: Record<string, string> = {
@@ -215,6 +236,8 @@ export default function WizardPage() {
         offer: offer || DEFAULT_INTAKE.offer,
         icp: icp || DEFAULT_INTAKE.icp,
         personas: personas || DEFAULT_INTAKE.personas,
+        pain: pain || undefined,
+        product: product || undefined,
         triggers: triggers || DEFAULT_INTAKE.triggers,
         pastedBrief: intakeMode === "paste" ? pastedBrief : undefined,
         signalSource,
@@ -227,7 +250,13 @@ export default function WizardPage() {
       const res = await fetch("/api/pal/build-routine", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intake: payloadIntake, tools }),
+        body: JSON.stringify({
+          intake: payloadIntake,
+          tools,
+          ...(llmKey.trim()
+            ? { llm: { provider: tools.aiEngine, apiKey: llmKey.trim() } }
+            : {}),
+        }),
       });
 
       const json = await res.json();
@@ -244,6 +273,8 @@ export default function WizardPage() {
       const compilerIntake: CompilerIntake = {
         companyName,
         offer,
+        product: product || undefined,
+        pain: pain || undefined,
         icp,
         personas,
         triggers,
@@ -251,10 +282,27 @@ export default function WizardPage() {
         emailTemplate,
         sendMode,
         connections,
+        crm: tools.crm,
+        sequencer: tools.sequencer,
+        dataTool: tools.dataTool,
+        trigger: tools.trigger,
+        llmProvider:
+          tools.aiEngine === "openrouter"
+            ? "openrouter"
+            : tools.aiEngine === "openai" || tools.aiEngine === "gpt4"
+              ? "openai"
+              : tools.aiEngine === "gemini"
+                ? "gemini"
+                : "anthropic",
+        draftOnly: tools.approvalPolicy === "draft",
       };
       setGenerationOutput({
         campaignId: `pal_${Date.now().toString(36)}`,
         createdAt: new Date().toISOString(),
+        generation: {
+          mode: "template" as const,
+          label: "template mode — add your LLM key for AI copy",
+        },
         strategyDossier: {
           summary: `Outbound routine targeting ${personas} at ${icp}.`,
           icpTarget: icp,
@@ -267,7 +315,7 @@ export default function WizardPage() {
           shieldRules: [
             `Skip any lead already sent (log is the source of truth)`,
             `Skip suppressed emails and domains`,
-            `Nothing sends without approval in draft mode`,
+            `Nothing sends or enrolls without human approval`,
           ],
         },
         pasCopy: {
@@ -276,10 +324,14 @@ export default function WizardPage() {
             `${companyName} & {{company}}`,
           ],
           emailBody: {
-            hook: `Saw ${triggers.split(",")[0]?.trim() || "your team is scaling"} — most ${primaryPersona}s we talk to feel that first in pipeline quality.`,
-            agitate: `Left alone, that trigger usually means more manual prospecting for ${personas} at ${icp}.`,
-            solution: offer,
-            fullText: `${emailTemplate}\n\nP.S. Built for ${primaryPersona}s at ${icp}. Offer: ${offer}. Trigger: ${triggers}.`,
+            hook: `Saw your team is prioritizing ${(triggers.split(",")[0]?.trim() || "scaling").toLowerCase()} this quarter.`,
+            agitate: pain
+              ? `For a ${primaryPersona}, that usually surfaces as a familiar problem: ${pain.replace(/\.+$/, "")}. Left alone, it eats the hours that should go to the roadmap.`
+              : `For a ${primaryPersona}, that usually means more manual prospecting landing on an already stretched team.`,
+            solution: product
+              ? `That's why we built ${product} — ${offer.charAt(0).toLowerCase()}${offer.slice(1)}. Open to a 2-minute benchmark?`
+              : offer,
+            fullText: `Hi {{first_name}},\n\nSaw your team is prioritizing ${(triggers.split(",")[0]?.trim() || "scaling").toLowerCase()} this quarter. ${pain ? `For a ${primaryPersona}, that usually surfaces as a familiar problem: ${pain.replace(/\.+$/, "")}.` : `For a ${primaryPersona}, that usually means more manual prospecting.`} ${product ? `That's why we built ${product} — ${offer.charAt(0).toLowerCase()}${offer.slice(1)}.` : offer} Open to a 2-minute benchmark?\n\nBest,\n{{sender_name}}`,
           },
           followUp: {
             day: 3,
@@ -288,9 +340,14 @@ export default function WizardPage() {
         },
         n8nWorkflowJson: buildN8nWorkflow(compilerIntake),
         agentSkillMd: buildAgentSkill(compilerIntake),
-        routineInstructions: sendMode === "send"
-          ? `Import the workflow into n8n, connect your OpenAI and Resend credentials, point Fetch Leads at your lead list, then activate. It sends once a day from your template and logs every send.`
-          : `Import the workflow into n8n, connect your OpenAI credential, set APPROVAL_WEBHOOK_URL to your review endpoint, then activate. Every email waits for your approval before anything sends.`,
+        // A sequencer is always selected in the wizard, so the compiled
+        // workflow pauses at the Human Approval Gate and enrolls only
+        // after a human resumes it, whatever sendMode says. Instructions
+        // describe that emitted workflow, never an ungated live send.
+        routineInstructions:
+          tools.approvalPolicy === "draft"
+            ? `Import the workflow into n8n, connect your LLM and ${tools.sequencer} credentials, and point Fetch Leads at your lead list. Draft-only: execution pauses at the Human Approval Gate and the enroll node ships disabled, so nothing enrolls or sends until you enable it and a human approves.`
+            : `Import the workflow into n8n, connect your LLM and ${tools.sequencer} credentials, point Fetch Leads at your lead list, then activate. Execution pauses at the Human Approval Gate for every lead; it enrolls into ${tools.sequencer} only after a human approves and resumes the gate. Nothing sends or enrolls ungated.`,
       });
     } finally {
       setIsGenerating(false);
@@ -314,6 +371,51 @@ export default function WizardPage() {
     a.download = `prospect-pal-${companyName.toLowerCase().replace(/\s+/g, "-")}-workflow.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  // Deploy the compiled workflow into the signed-in user's own n8n instance
+  // (saved connection from Settings -> Connections; no keys in the browser).
+  const handleDeployToN8n = async () => {
+    if (!generationOutput) return;
+    setDeployState({ kind: "deploying" });
+    try {
+      const res = await fetch("/api/n8n/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workflowJson: generationOutput.n8nWorkflowJson,
+          workflowName: `Prospect PAL - ${companyName} Outbound`,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        setDeployState({ kind: "unauth" });
+      } else if (
+        res.status === 503 ||
+        (typeof json.error === "string" && /no n8n connection|connect your n8n/i.test(json.error))
+      ) {
+        setDeployState({
+          kind: "no_connection",
+          message: json.error || "No n8n connection saved yet.",
+        });
+      } else if (res.ok && json.success) {
+        setDeployState({
+          kind: "ok",
+          message: json.message || "Workflow created in your n8n instance (inactive until you review and activate it).",
+          workflowUrl: json.workflowUrl,
+        });
+      } else {
+        setDeployState({
+          kind: "error",
+          message: json.error || `Deploy failed (${res.status}). Download the JSON and import it manually instead.`,
+        });
+      }
+    } catch {
+      setDeployState({
+        kind: "error",
+        message: "Could not reach the deploy service. Download the JSON and import it into n8n manually instead.",
+      });
+    }
   };
 
   return (
@@ -570,6 +672,51 @@ export default function WizardPage() {
                 />
               </div>
 
+              {/* Pain + Product */}
+              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16 }}>
+                <div>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#14142D", marginBottom: 6 }}>
+                    Biggest Pain This Solves
+                  </label>
+                  <input
+                    type="text"
+                    value={pain}
+                    onChange={(e) => setPain(e.target.value)}
+                    placeholder="e.g. reps waste hours building lists that bounce"
+                    style={{
+                      width: "100%",
+                      padding: "10px 14px",
+                      borderRadius: "8px",
+                      border: "1px solid rgba(20, 20, 45, 0.15)",
+                      fontSize: 14,
+                      outline: "none",
+                    }}
+                  />
+                  <p style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>
+                    Your words. This pain appears verbatim in the generated copy.
+                  </p>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#14142D", marginBottom: 6 }}>
+                    Product Name
+                  </label>
+                  <input
+                    type="text"
+                    value={product}
+                    onChange={(e) => setProduct(e.target.value)}
+                    placeholder="e.g. CloudVortex"
+                    style={{
+                      width: "100%",
+                      padding: "10px 14px",
+                      borderRadius: "8px",
+                      border: "1px solid rgba(20, 20, 45, 0.15)",
+                      fontSize: 14,
+                      outline: "none",
+                    }}
+                  />
+                </div>
+              </div>
+
               {/* Signal Source */}
               <div>
                 <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#14142D", marginBottom: 6 }}>
@@ -639,7 +786,7 @@ export default function WizardPage() {
                   }}
                 >
                   <option value="approval">Draft queue - a human approves every email before it sends</option>
-                  <option value="send">Live send via Resend (your verified domain)</option>
+                  <option value="send">Approval gate first, then enroll/send (never ungated)</option>
                 </select>
               </div>
             </div>
@@ -974,10 +1121,9 @@ export default function WizardPage() {
                   background: "#FFFFFF",
                 }}
               >
-                <option value="claude">Claude 3.5 Sonnet (Recommended)</option>
-                <option value="gpt4">OpenAI GPT-4o</option>
-                <option value="gemini">Google Gemini 1.5 Pro</option>
-                <option value="bedrock">AWS Bedrock Titan/Claude</option>
+                <option value="anthropic">Anthropic Claude (Recommended)</option>
+                <option value="openai">OpenAI GPT-4o mini</option>
+                <option value="openrouter">OpenRouter (Claude via OpenRouter)</option>
               </select>
             </div>
 
@@ -1005,6 +1151,34 @@ export default function WizardPage() {
                 <option value="lemlist">Lemlist</option>
               </select>
             </div>
+          </div>
+
+          {/* Optional one-off LLM key */}
+          <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 12, padding: "16px 18px" }}>
+            <label style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#92400E", marginBottom: 6 }}>
+              LLM API key for AI copy (optional, one-off)
+            </label>
+            <input
+              type="password"
+              value={llmKey}
+              onChange={(e) => setLlmKey(e.target.value)}
+              placeholder={`Paste your ${tools.aiEngine === "openai" ? "OpenAI" : tools.aiEngine === "openrouter" ? "OpenRouter" : "Anthropic"} key for this generation`}
+              autoComplete="off"
+              style={{
+                width: "100%",
+                padding: "10px 14px",
+                borderRadius: "8px",
+                border: "1px solid rgba(20, 20, 45, 0.15)",
+                fontSize: 14,
+                outline: "none",
+                background: "#FFFFFF",
+              }}
+            />
+            <p style={{ fontSize: 12, color: "#92400E", marginTop: 6, marginBottom: 0 }}>
+              Used once to generate your PAS copy, sent only to our generation route, never stored in your browser.
+              Signed in? Save the key once in Settings → Connections and leave this blank.
+              No key anywhere = template mode — add your LLM key for AI copy.
+            </p>
           </div>
         </div>
       )}
@@ -1057,7 +1231,27 @@ export default function WizardPage() {
                     Compilation Successful: Campaign {generationOutput.campaignId}
                   </span>
                 </div>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={handleDeployToN8n}
+                    disabled={deployState.kind === "deploying"}
+                    style={{
+                      background: "#2563EB",
+                      border: "none",
+                      color: "#FFFFFF",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      padding: "6px 12px",
+                      borderRadius: "6px",
+                      cursor: deployState.kind === "deploying" ? "wait" : "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    <Send size={13} /> {deployState.kind === "deploying" ? "Deploying..." : "Deploy to my n8n"}
+                  </button>
                   <button
                     type="button"
                     onClick={handleDownloadJson}
@@ -1099,6 +1293,57 @@ export default function WizardPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Copy generation mode + deploy status */}
+              <div
+                style={{
+                  background: generationOutput.generation?.mode === "llm" ? "#EEF2FF" : "#FFFBEB",
+                  border: `1px solid ${generationOutput.generation?.mode === "llm" ? "#C7D2FE" : "#FDE68A"}`,
+                  borderRadius: "12px",
+                  padding: "12px 16px",
+                  fontSize: 13,
+                  color: generationOutput.generation?.mode === "llm" ? "#1E3A8A" : "#92400E",
+                }}
+              >
+                <strong>{generationOutput.generation?.label || "template mode — add your LLM key for AI copy"}</strong>
+                {generationOutput.generation?.mode !== "llm" && (
+                  <span> — this copy was built from your entered pain, product and persona. Add a key in step 3 (or save one in Settings → Connections) and recompile for AI-written copy.</span>
+                )}
+                {generationOutput.generation?.fallbackReason && (
+                  <span> (LLM call failed: {generationOutput.generation.fallbackReason})</span>
+                )}
+              </div>
+              {deployState.kind === "ok" && (
+                <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "12px", padding: "12px 16px", fontSize: 13, color: "#166534" }}>
+                  {deployState.message}{" "}
+                  {deployState.workflowUrl && (
+                    <a href={deployState.workflowUrl} target="_blank" rel="noreferrer" style={{ fontWeight: 700, color: "#166534" }}>
+                      Open in n8n
+                    </a>
+                  )}
+                </div>
+              )}
+              {deployState.kind === "unauth" && (
+                <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: "12px", padding: "12px 16px", fontSize: 13, color: "#92400E" }}>
+                  Sign in to deploy to your n8n instance.{" "}
+                  <Link href="/login" style={{ fontWeight: 700, color: "#92400E" }}>Sign in</Link>
+                  {" "}— or download the JSON above and import it manually.
+                </div>
+              )}
+              {deployState.kind === "no_connection" && (
+                <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: "12px", padding: "12px 16px", fontSize: 13, color: "#92400E" }}>
+                  {deployState.message}{" "}
+                  <Link href="/dashboard" style={{ fontWeight: 700, color: "#92400E" }}>
+                    Connect it in Settings → Connections
+                  </Link>
+                  {" "}— or download the JSON above and import it manually.
+                </div>
+              )}
+              {deployState.kind === "error" && (
+                <div style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: "12px", padding: "12px 16px", fontSize: 13, color: "#991B1B" }}>
+                  {deployState.message}
+                </div>
+              )}
 
               {/* Tab Selector */}
               <div style={{ display: "flex", gap: 6, borderBottom: "1px solid rgba(20, 20, 45, 0.08)", paddingBottom: 8 }}>

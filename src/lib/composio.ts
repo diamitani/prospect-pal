@@ -1,18 +1,31 @@
 /**
- * Composio Integration Library
- * Wraps composio-core for server-side tool OAuth and action execution.
- * Used by: /api/composio/* routes + /api/workflow/generate agent.
+ * Composio Integration Library — v3 REST only.
+ *
+ * The composio-core SDK targeted the retired v1 API and has been removed;
+ * connection status, connect links and tool execution all go through
+ * src/lib/composio-v3.ts (backend.composio.dev/api/v3). Entity/user id
+ * binding: the userId passed here is the Composio user_id whose connected
+ * accounts execute the tool.
+ *
+ * Used by: /api/composio/* routes, HubSpot approve, prospecting enrichment,
+ * MCP steps. NOTE for coordinator: composio-core can now be dropped from
+ * package.json dependencies.
  */
 
-import { Composio, ComposioToolSet } from "composio-core";
+import {
+  ComposioNotConfiguredError,
+  createConnectLinkV3,
+  executeToolV3,
+  getConnectionStatusV3,
+  isComposioV3Configured,
+  listToolsV3,
+} from "./composio-v3";
 
 export const runtime = "nodejs";
 
 // ---------------------------------------------------------------------------
 // CONFIG
 // ---------------------------------------------------------------------------
-
-const COMPOSIO_API_KEY = process.env.COMPOSIO_API_KEY || "";
 
 // Apps we support + their metadata
 export const COMPOSIO_APPS = [
@@ -93,20 +106,6 @@ export const COMPOSIO_APPS = [
 export type ComposioAppId = typeof COMPOSIO_APPS[number]["id"];
 
 // ---------------------------------------------------------------------------
-// CLIENT FACTORIES
-// ---------------------------------------------------------------------------
-
-function getComposio(): Composio {
-  if (!COMPOSIO_API_KEY) throw new Error("COMPOSIO_API_KEY not configured");
-  return new Composio({ apiKey: COMPOSIO_API_KEY });
-}
-
-function getToolSet(entityId: string): ComposioToolSet {
-  if (!COMPOSIO_API_KEY) throw new Error("COMPOSIO_API_KEY not configured");
-  return new ComposioToolSet({ apiKey: COMPOSIO_API_KEY, entityId });
-}
-
-// ---------------------------------------------------------------------------
 // CONNECTION MANAGEMENT
 // ---------------------------------------------------------------------------
 
@@ -118,53 +117,46 @@ export interface ConnectionStatus {
 
 /** Return connection status for all supported apps for a given user */
 export async function getConnectionStatuses(userId: string): Promise<ConnectionStatus[]> {
+  if (!isComposioV3Configured()) {
+    return COMPOSIO_APPS.map((app) => ({ appId: app.id, connected: false, accountId: null }));
+  }
   try {
-    const composio = getComposio();
-    const entity   = composio.getEntity(userId);
-    const connections: Awaited<ReturnType<typeof entity.getConnections>> =
-      await entity.getConnections();
-
-    return COMPOSIO_APPS.map((app) => {
-      const conn = connections.find(
-        (c: { appName?: string; status?: string }) =>
-          c.appName?.toLowerCase() === app.appName.toLowerCase()
-      );
-      return {
-        appId:     app.id,
-        connected: !!conn,
-        accountId: (conn as { id?: string } | undefined)?.id ?? null,
-      };
-    });
+    const bySlug = await getConnectionStatusV3(
+      userId,
+      COMPOSIO_APPS.map((app) => app.appName)
+    );
+    return COMPOSIO_APPS.map((app) => ({
+      appId: app.id,
+      connected: !!bySlug[app.appName]?.connected,
+      accountId: bySlug[app.appName]?.accountId ?? null,
+    }));
   } catch (err) {
     console.error("[composio] getConnectionStatuses failed:", err);
-    // Return all disconnected on error
     return COMPOSIO_APPS.map((app) => ({ appId: app.id, connected: false, accountId: null }));
   }
 }
 
-/** Initiate OAuth connection flow — returns the URL to redirect user to */
+/**
+ * Initiate OAuth connection flow — returns the hosted connect URL.
+ * v3 connect links are created against the app's auth config; the legacy
+ * redirectUrl argument is accepted for caller compatibility but the v3
+ * hosted flow controls its own callback.
+ */
 export async function initiateConnection(
   appId: string,
   userId: string,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   redirectUrl: string
 ): Promise<{ redirectUrl: string } | { error: string }> {
   try {
     const app = COMPOSIO_APPS.find((a) => a.id === appId);
     if (!app) return { error: `Unknown app: ${appId}` };
-
-    const composio = getComposio();
-    const entity   = composio.getEntity(userId);
-
-    const connectionRequest = await entity.initiateConnection({
-      appName: app.appName,
-      config: { redirectUrl },
-    });
-
-    // initiateConnection returns object with redirectUrl
-    const url = (connectionRequest as { redirectUrl?: string }).redirectUrl;
-    if (!url) return { error: "No redirect URL returned from Composio" };
-
-    return { redirectUrl: url };
+    if (!isComposioV3Configured()) {
+      return { error: "composio_not_configured: COMPOSIO_API_KEY is not set" };
+    }
+    const link = await createConnectLinkV3(userId, app.appName);
+    if (!link?.redirectUrl) return { error: "No redirect URL returned from Composio" };
+    return { redirectUrl: link.redirectUrl };
   } catch (err) {
     console.error("[composio] initiateConnection failed:", err);
     return { error: err instanceof Error ? err.message : "Connection initiation failed" };
@@ -175,22 +167,33 @@ export async function initiateConnection(
 // ACTION EXECUTION (for agent tool calling)
 // ---------------------------------------------------------------------------
 
-/** Execute a Composio action on behalf of a user */
+export type ExecuteComposioResult =
+  | { data: unknown }
+  | { error: string; code?: string; status?: number };
+
+/**
+ * Execute a Composio tool on behalf of a user via v3 REST
+ * (POST /api/v3/tools/execute/{tool_slug}, user_id = entity binding).
+ * When COMPOSIO_API_KEY is absent this returns an honest
+ * { error, code: "composio_not_configured", status: 503 } — never a fake
+ * success. Tool-level failures also return { error }.
+ */
 export async function executeComposioAction(
   action: string,
   params: Record<string, unknown>,
   userId: string
-): Promise<{ data: unknown } | { error: string }> {
+): Promise<ExecuteComposioResult> {
   try {
-    const toolset = getToolSet(userId);
-    const result = await toolset.executeAction({
-      action,
-      params,
-      entityId: userId,
-    });
-    return { data: result };
+    const result = await executeToolV3(action, params, userId);
+    if (!result.successful) {
+      return { error: result.error || "Action execution failed" };
+    }
+    return { data: result.data };
   } catch (err) {
-    console.error(`[composio] executeAction(${action}) failed:`, err);
+    if (err instanceof ComposioNotConfiguredError) {
+      return { error: err.message, code: err.code, status: 503 };
+    }
+    console.error(`[composio] executeToolV3(${action}) failed:`, err);
     return { error: err instanceof Error ? err.message : "Action execution failed" };
   }
 }
@@ -198,12 +201,12 @@ export async function executeComposioAction(
 /** Get tools schema for a set of apps (for agent tool definitions) */
 export async function getAppTools(
   appIds: string[],
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   userId: string
 ): Promise<unknown[]> {
   try {
-    const toolset = getToolSet(userId);
-    const tools = await toolset.getToolsSchema({ apps: appIds });
-    return tools;
+    const perApp = await Promise.all(appIds.map((appId) => listToolsV3(appId)));
+    return perApp.flat();
   } catch (err) {
     console.error("[composio] getAppTools failed:", err);
     return [];
@@ -215,4 +218,4 @@ export async function getAppTools(
 // ---------------------------------------------------------------------------
 
 /** True if Composio API key is configured */
-export const isComposioConfigured = (): boolean => !!COMPOSIO_API_KEY;
+export const isComposioConfigured = (): boolean => isComposioV3Configured();

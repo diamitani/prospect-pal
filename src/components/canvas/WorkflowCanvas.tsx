@@ -106,7 +106,26 @@ export default function WorkflowCanvas({
   }, [onNodeSelect]);
 
   return (
-    <div style={{ width: "100%", height: "100%", background: "#ffffff" }}>
+    <div style={{ width: "100%", height: "100%", background: "#ffffff", position: "relative" }}>
+      <div
+        role="note"
+        style={{
+          position: "absolute",
+          top: 10,
+          left: 10,
+          zIndex: 10,
+          pointerEvents: "none",
+          maxWidth: "calc(100% - 20px)",
+          padding: "5px 10px",
+          borderRadius: 999,
+          background: "rgba(17, 24, 39, 0.82)",
+          color: "#ffffff",
+          fontSize: 11,
+          lineHeight: 1.35,
+        }}
+      >
+        Canvas preview — display only; the deployable artifact is the generated n8n JSON.
+      </div>
       <ReactFlow
         nodes={nodes}
         edges={edges}

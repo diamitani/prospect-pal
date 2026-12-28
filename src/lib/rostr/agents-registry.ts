@@ -1,3 +1,9 @@
+/**
+ * Agent registry — rendered on marketing pages and served by the MCP/
+ * rostr APIs. Copy honesty: connect-your-instance only; tools without a
+ * connected real provider return demo:true sample output, enrollment is
+ * approval-gated, and the canvas is a preview of the generated n8n JSON.
+ */
 export interface RostrAgentTool {
   name: string;
   file: string;
@@ -39,11 +45,11 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
     slug: "prospect-automation-engine",
     version: "1.0.0",
     category: "Outbound GTM",
-    tagline: "1 ICP or buying signal to a full 6-step autonomous outbound pipeline.",
+    tagline: "1 ICP or buying signal to a 6-step outbound workflow for your own stack, with human approval before enrollment.",
     summary:
-      "Finds ICP accounts, extracts decision-makers, verifies MX records, compiles 4-part deep research briefs, drafts PAS outreach (Framework A or B), and enrolls prospects behind a human approval gate.",
+      "Skill package plus MCP tools for ICP targeting, contact sourcing, research briefs, and PAS outreach drafts. Tools without a connected real provider return demo:true sample output; enrollment is approval-gated and demo enroll sends nothing.",
     description:
-      "Finds ICP accounts, extracts decision-makers, verifies MX records, compiles 4-part deep research briefs, drafts PAS outreach (Full-Body or Modular CRM Token), and enrolls prospects behind a human approval gate.",
+      "Skill package plus MCP tools (Full-Body or Modular CRM Token copy). Connect your own CRM, data provider, sequencer, and LLM keys to run it for real; unconnected tools return demo:true sample output and demo enroll sends nothing.",
     skillFile: "prospect-automation-engine-skill.md",
     price: "$19.99",
     nodeCount: 9,
@@ -77,16 +83,16 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "tools/scrape_buying_signals.js",
         phase: "Step 01: Signals & ICP",
         description:
-          "Detects funding, GTM hiring, and tech stack migration triggers matching ICP.",
+          "Defines the funding, GTM hiring, and tech-stack signals that start the workflow (demo:true sample output until a real signal provider is connected).",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
       {
         name: "dedupe_crm_contact",
         file: "tools/dedupe_crm_contact.js",
-        phase: "Step 02-03: Target & Shield",
+        phase: "Step 02-03: Target & CRM dedupe check",
         description:
-          "Queries HubSpot, Salesforce, or Twenty CRM by domain to exclude active customers and open deals.",
+          "CRM dedupe-check step for the CRM you connect (generated workflows check your CRM before outreach; demo mode checks nothing and says so).",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
@@ -95,7 +101,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "tools/generate_pas_outreach.js",
         phase: "Step 04-05: Research & Copy",
         description:
-          "Compiles induced and deduced signals into Full-Body (Framework A) or Modular Body Token (Framework B) outreach.",
+          "Drafts Full-Body (Framework A) or Modular Body Token (Framework B) outreach with your LLM key (BYOK), or labeled template copy when no key is configured.",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
@@ -104,7 +110,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "tools/enroll_in_sequencer.js",
         phase: "Step 06: Outreach Execution",
         description:
-          "Pushes approved prospects into Smartlead, Outreach, HubSpot Sequences, or direct SMTP.",
+          "Approval-gated enroll step for your sequencer account. Nothing enrolls before a human approves; demo enroll sends nothing (demo_not_sent).",
         gatedByHumanApproval: true,
         requiresApproval: true,
       },
@@ -150,11 +156,11 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
     version: "1.2.0",
     category: "n8n Instance Control Plane",
     tagline:
-      "Build, deploy, and expose live n8n workflows as MCP servers via X-N8N-API-KEY.",
+      "Generate n8n workflow JSON and MCP specs to deploy to your own n8n instance.",
     summary:
-      "Operates n8n as both an automation fabric and an agent runtime. Configures Instance-Level MCP, @n8n/n8n-nodes-langchain.mcpTrigger, MCP Client Tool, Call n8n Workflow Tool, and remote deployment via X-N8N-API-KEY.",
+      "Skill package for n8n instance MCP patterns (mcpTrigger, MCP Client Tool, Call n8n Workflow Tool). Generated specs are demo-labeled; deploying runs against the instance you connect in Settings → Connections.",
     description:
-      "Operates n8n as both an automation fabric and an agent runtime. Configures Instance-Level MCP, MCP Server Trigger, MCP Client Tool, sub-workflows, and remote deployment via the n8n Public REST API (X-N8N-API-KEY).",
+      "Skill package for n8n instance MCP patterns and sub-workflows. The deployable artifact is generated n8n JSON you push to your own connected instance; spec output alone deploys nothing.",
     skillFile: "n8n-engineer/SKILL.md",
     price: "$19.99",
     nodeCount: 7,
@@ -186,7 +192,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "tools/n8n_architect_and_deploy.js",
         phase: "n8n Control Plane",
         description:
-          "Compiles 7-node outbound workflows or @n8n/n8n-nodes-langchain.mcpTrigger servers and pushes to n8n via POST /api/v1/workflows.",
+          "Generates an n8n workflow spec/JSON (demo:true, spec only, not deployed). Push it to your connected instance from the dashboard to create it there, inactive.",
         gatedByHumanApproval: true,
         requiresApproval: true,
       },
@@ -195,7 +201,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "tools/configure_mcp_server_trigger.js",
         phase: "MCP Server Trigger",
         description:
-          "Wires @n8n/n8n-nodes-langchain.mcpTrigger + @n8n/n8n-nodes-langchain.toolWorkflow to expose safe n8n playbooks to Claude and Cursor.",
+          "Spec for wiring @n8n/n8n-nodes-langchain.mcpTrigger + toolWorkflow in your own instance so MCP clients can call workflows you choose to expose.",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
@@ -204,7 +210,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "tools/composio_connect_integration.js",
         phase: "Composio & Stack Auth",
         description:
-          "Binds Composio 1-click OAuth or named n8n credentials (HubSpot_Prod, Clay_Prod, Amplemarket_Prod) without plaintext secrets.",
+          "Checks Composio connection status when COMPOSIO_API_KEY is configured; otherwise returns demo-labeled status. Credentials you connect live in the server-side vault or in n8n itself.",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
@@ -246,13 +252,13 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
     name: "n8n Execution Analyst",
     slug: "n8n-execution-analyst",
     version: "1.1.0",
-    category: "n8n Telemetry & Diagnostics",
+    category: "n8n Execution Analyst (demo until connected)",
     tagline:
-      "Read-only n8n execution telemetry, stop-node root cause analysis, and 26h stall detection.",
+      "Execution-analyst skill package; telemetry is demo/sample until your n8n instance is connected.",
     summary:
-      "Connects read-only to any n8n instance via X-N8N-API-KEY, pulls node-level runData, classifies 401/429/504 errors, flags active workflows stalled >26h, and answers plain-English queries grounded in real execution IDs.",
+      "Answers execution questions over sample data today (demo:true, clearly labeled). Connect your own n8n instance for real execution data; nothing here reads your instance until you do.",
     description:
-      "Monitors every workflow execution in your n8n instance via the Public API (X-N8N-API-KEY), extracts full node-level runData and stop-nodes, answers grounded plain-English questions citing real execution IDs, and alerts on recurring failures or stalls.",
+      "Skill package for diagnosing n8n executions (stop-nodes, 401/429/504 classes, stalls). Current MCP output is demo/sample telemetry, not data from your instance, until you connect it.",
     skillFile: "n8n-execution-analyst/SKILL.md",
     price: "$19.99",
     nodeCount: 6,
@@ -284,7 +290,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "scripts/query.py",
         phase: "Read-Only Telemetry",
         description:
-          "Answers grounded questions over n8n execution logs ('why did execution 1003 fail', 'how many failures today') citing exact execution IDs.",
+          "Answers execution questions over demo/sample logs today (demo:true). Real answers require your connected n8n instance.",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
@@ -293,7 +299,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "scripts/diagnose.py",
         phase: "Root Cause Analysis",
         description:
-          "Extracts lastNodeExecuted, classifies error signatures (rate_limit 429, auth 401, timeout 504, validation), and recommends node-level fixes.",
+          "Classifies error signatures (rate_limit 429, auth 401, timeout 504, validation) in sample or connected execution data and suggests node-level fixes.",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
@@ -302,7 +308,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "scripts/diagnose.py",
         phase: "Stall Monitor (>26h)",
         description:
-          "Flags active scheduled workflows that have gone silent for >26 hours without fabricating telemetry.",
+          "Stall-check pattern for scheduled workflows; demo output is labeled sample data, never presented as your telemetry.",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
@@ -347,11 +353,11 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
     version: "1.0.0",
     category: "PAL x ROSTR Compiler",
     tagline:
-      "Forward-Deployed Engineer compiler: turns raw GTM intent into 6-output n8n specs & JSON.",
+      "Turns GTM intent into an n8n spec and generated JSON for your own instance.",
     summary:
-      "Runs Phase 1 PAL Intake and Phase 2 ROSTR NPAO Classification (Necessity, Anxiety, Priority, Opportunity) to produce a 6-part production spec, Mermaid architecture diagram, node config table, and importable JSON.",
+      "Runs PAL intake and ROSTR classification to produce a spec, diagram, node config table, and importable n8n JSON. Review it before deploying to your instance.",
     description:
-      "Takes any natural-language automation description, SOP, or rough idea and compiles a complete 6-output production specification: plain-English overview, step-by-step node breakdown, node config chart, Mermaid diagram, architecture doc, and importable n8n JSON.",
+      "Takes an automation description or SOP and compiles a specification (overview, node breakdown, config chart, diagram) plus importable n8n JSON for your own instance.",
     skillFile: "n8n-workflow-architect/SKILL.md",
     price: "$19.99",
     nodeCount: 9,
@@ -433,11 +439,11 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
     version: "1.0.0",
     category: "Inbound Speed-to-Lead",
     tagline:
-      "Instant webhook parsing, ICP scoring, and Slack routing for inbound intent (<90s SLA).",
+      "Webhook workflow template for inbound leads: parse, score, and route in your own stack (no SLA; demo until connected).",
     summary:
-      "Ingests inbound form fills and RB2B/Factors.ai website intent webhooks, scores ICP fit against firmographic criteria, and dispatches high-urgency lead cards to Slack.",
+      "Template for handling inbound form and website-intent webhooks you connect, scoring ICP fit and routing lead cards to your Slack. Unconnected output is demo/sample.",
     description:
-      "Ingests inbound form fills and RB2B website intent webhooks, scores ICP fit against firmographic criteria, and dispatches high-urgency lead cards to Slack.",
+      "Template for inbound form and website-intent webhooks you connect; scoring and Slack routing run in your stack once configured, demo/sample until then.",
     skillFile: "inbound-automation-engine-skill.md",
     price: "$19.99",
     nodeCount: 5,
@@ -485,7 +491,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "tools/route_to_slack.js",
         phase: "Step 03: Instant Alert",
         description:
-          "Dispatches interactive lead brief and rep assignment card to Slack.",
+          "Routes a lead brief to your Slack workspace once you connect it (demo/sample until then).",
         gatedByHumanApproval: false,
         requiresApproval: false,
       },
@@ -517,11 +523,11 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
     version: "1.0.0",
     category: "RevOps Infrastructure",
     tagline:
-      "Continuous deal-risk scanning, duplicate detection, and gated CRM merges.",
+      "CRM hygiene workflow template: duplicate checks and human-gated merges against your connected CRM.",
     summary:
-      "Audits active CRM pipelines for stalled deals, flags duplicate contact/company records by domain, and generates weekly RevOps hygiene scorecards with human-gated record merges.",
+      "Template for auditing your connected CRM for stalled deals and duplicate records, with human-gated merges. Demo output is labeled and checks no real CRM.",
     description:
-      "Audits active CRM pipelines for stalled deals, flags duplicate contact/company records by domain, and generates weekly RevOps hygiene scorecards with human-gated record merges.",
+      "Template for auditing your connected CRM for stalled deals and duplicate records, with human-gated merges. Demo output is labeled and checks no real CRM.",
     skillFile: "crm-hygiene-scorer.md",
     price: "$19.99",
     nodeCount: 6,
@@ -560,7 +566,7 @@ export const ROSTR_AGENTS: RostrAgentSpec[] = [
         file: "tools/dedupe_crm_records.js",
         phase: "Step 02: Gated Merge",
         description:
-          "Stages duplicate company and contact merges across HubSpot or Salesforce.",
+          "Stages duplicate merges for human approval in the CRM you connect; nothing merges without approval.",
         gatedByHumanApproval: true,
         requiresApproval: true,
       },
@@ -638,32 +644,32 @@ export const SIX_STEP_AUTOMATION_FLOW = [
     bullets: [
       "Spreadsheet Repositories: Standardized CSV or Google Sheets databases",
       "CRM Extraction: Filtered account views pulled from HubSpot or Salesforce",
-      "Dynamic Webhooks: Real-time streams from website intent tools (RB2B, Factors.ai)",
+      "Dynamic Webhooks: website-intent webhooks from tools you connect (e.g. RB2B, Factors.ai)",
     ],
     highlights: [
       "Spreadsheet Repositories: Standardized CSV or Google Sheets databases",
       "CRM Extraction: Filtered account views pulled from HubSpot or Salesforce",
-      "Dynamic Webhooks: Real-time streams from website intent tools (RB2B, Factors.ai)",
+      "Dynamic Webhooks: website-intent webhooks from tools you connect (e.g. RB2B, Factors.ai)",
     ],
   },
   {
     step: "03",
     phase: "Phase 2: Sourcing & Intelligence",
     title: "Contact Sourcing",
-    subtitle: "Public Search + MX Check, Clay/Apollo/ZoomInfo, or Lead Lists",
+    subtitle: "Apollo when you select it, public search, or pre-acquired lead lists",
     mcpTool: "find_contacts",
     summary:
-      "Identify specific decision-makers using data enrichment platforms, web search, syntax matching, and MX record verification.",
+      "Identify decision-makers with the Apollo node when you select Apollo (your key), web search, or a pre-acquired list. Without a connected provider, output is demo:true sample data.",
     description:
-      "Identify specific decision-makers using data enrichment platforms, web search, syntax matching, and MX record verification.",
+      "Identify decision-makers with the Apollo node when you select Apollo (your key), web search, or a pre-acquired list. Without a connected provider, output is demo:true sample data.",
     bullets: [
-      "Public Search & Syntax Matching: LinkedIn mapping + domain naming + MX verification",
-      "Data Enrichment Platforms: Clay, ZoomInfo, or Apollo automatic sync",
+      "Public Search & Syntax Matching: name/domain patterns (no MX/SMTP verification is run in demo mode)",
+      "Apollo contact node when you select Apollo (your Apollo key); other providers only when you connect them",
       "Pre-Acquired Lead Databases: Bypass Steps 1 and 2 directly to research",
     ],
     highlights: [
-      "Public Search & Syntax Matching: LinkedIn mapping + domain naming + MX verification",
-      "Data Enrichment Platforms: Clay, ZoomInfo, or Apollo automatic sync",
+      "Public Search & Syntax Matching: name/domain patterns (no MX/SMTP verification is run in demo mode)",
+      "Apollo contact node when you select Apollo (your Apollo key); other providers only when you connect them",
       "Pre-Acquired Lead Databases: Bypass Steps 1 and 2 directly to research",
     ],
   },
@@ -697,9 +703,9 @@ export const SIX_STEP_AUTOMATION_FLOW = [
     subtitle: "Delivery Framework A (Full-Body) & Framework B (CRM Token)",
     mcpTool: "write_email",
     summary:
-      "Deploy generative AI agents to process research data into high-converting messaging aligned with your brand voice.",
+      "Draft messaging from the research brief with your LLM key (BYOK), or labeled template copy when no key is configured.",
     description:
-      "Deploy generative AI agents to process research data into high-converting messaging aligned with your brand voice.",
+      "Draft messaging from the research brief with your LLM key (BYOK), or labeled template copy when no key is configured.",
     bullets: [
       "Delivery Framework A (Full-Body): Greeting, context, value prop, CTA, and sign-off",
       "Delivery Framework B (Modular Body Only): Core body mapped as a CRM token (Hi [Name], {{email_body_token}}, Best, [Sig])",
@@ -713,20 +719,20 @@ export const SIX_STEP_AUTOMATION_FLOW = [
     step: "06",
     phase: "Phase 3: Messaging & Execution",
     title: "Outreach Execution",
-    subtitle: "Direct Mailbox SMTP or Sequencer API (Human-Gated)",
+    subtitle: "Approval-gated sequencer enroll node (your sequencer account)",
     mcpTool: "enroll_outreach",
     summary:
-      "Connect payloads to delivery platforms. Map emails directly to SMTP mailboxes or enroll contacts into sequencer APIs behind a human approval gate.",
+      "Enroll approved contacts through the approval-gated enroll node in your generated workflow, using your sequencer account. Demo enroll sends nothing.",
     description:
-      "Connect payloads to delivery platforms. Map emails directly to SMTP mailboxes or enroll contacts into sequencer APIs behind a human approval gate.",
+      "Enroll approved contacts through the approval-gated enroll node in your generated workflow, using your sequencer account. Demo enroll sends nothing.",
     bullets: [
-      "Direct Mailbox Connection: Map email, subject, and body directly to SMTP node",
-      "Sequencing Platform Integration: Push enriched records to Outreach, HubSpot Sales, or Smartlead",
+      "Approval Gate: execution pauses for human review before any enroll/send node",
+      "Sequencer Enroll Node: enrolls into your sequencer account only after approval",
       "Human-in-the-Loop Gate: Never sends on first call; requires verified approvalId",
     ],
     highlights: [
-      "Direct Mailbox Connection: Map email, subject, and body directly to SMTP node",
-      "Sequencing Platform Integration: Push enriched records to Outreach, HubSpot Sales, or Smartlead",
+      "Approval Gate: execution pauses for human review before any enroll/send node",
+      "Sequencer Enroll Node: enrolls into your sequencer account only after approval",
       "Human-in-the-Loop Gate: Never sends on first call; requires verified approvalId",
     ],
   },
@@ -738,9 +744,9 @@ export const ARCHITECTURE_BLUEPRINT_NODES = [
     node: "01 Intake & Cron",
     title: "Intake & Cron",
     caption:
-      "Executes daily batches or triggers on-demand via webhook or @n8n/n8n-nodes-langchain.mcpTrigger.",
+      "Trigger node in the generated JSON; it runs on your schedule in your own n8n instance.",
     function:
-      "Executes daily batches or triggers on-demand via webhook when intent is detected or lists are uploaded.",
+      "Trigger node in the generated JSON; it runs on your schedule in your own n8n instance.",
     platforms: "n8n, Make.com, Webhooks",
     binding: "n8n-nodes-base.scheduleTrigger",
     stage: "trigger" as const,
@@ -761,13 +767,13 @@ export const ARCHITECTURE_BLUEPRINT_NODES = [
   },
   {
     id: "03",
-    node: "03 Deduplication Shield",
-    title: "Deduplication Shield",
+    node: "03 CRM Dedupe Check",
+    title: "CRM Dedupe Check",
     caption:
-      "Queries CRM by domain. Excludes active customers or open deals to protect existing relationships.",
+      "Dedupe-check node for the CRM you select: searches your CRM (your credentials in n8n) and drops leads that already exist there.",
     function:
-      "Queries CRM by domain. Excludes active customers or open deals to protect existing relationships.",
-    platforms: "HubSpot API, Salesforce API",
+      "Dedupe-check node for the CRM you select: searches your CRM (your credentials in n8n) and drops leads that already exist there.",
+    platforms: "Your selected CRM (HubSpot, Twenty, Salesforce, Pipedrive, or Attio)",
     binding: "n8n-nodes-base.hubspot",
     stage: "shield" as const,
     icon: "ShieldCheck" as const,
@@ -777,10 +783,10 @@ export const ARCHITECTURE_BLUEPRINT_NODES = [
     node: "04 Data Tool Adapter",
     title: "Data Tool Adapter",
     caption:
-      "Locates target decision-makers based on ICP roles and verifies work emails via MX records.",
+      "Apollo people-search node when you select Apollo (your Apollo key); omitted when you do not.",
     function:
-      "Locates target decision-makers based on ICP roles and verifies work emails via MX records.",
-    platforms: "Clay, ZoomInfo, Apollo",
+      "Apollo people-search node when you select Apollo (your Apollo key); omitted when you do not.",
+    platforms: "Apollo (when selected)",
     binding: "n8n-nodes-base.httpRequest",
     stage: "data" as const,
     icon: "Search" as const,
@@ -790,10 +796,10 @@ export const ARCHITECTURE_BLUEPRINT_NODES = [
     node: "05 AI Research & Copy",
     title: "AI Research & Copy",
     caption:
-      "Scrapes website, uncovers induced/deduced bottlenecks, and writes tailored PAS outreach on behalf of reps.",
+      "Drafts PAS outreach with your LLM key (BYOK) or labeled template copy when no key is configured.",
     function:
-      "Scrapes website, uncovers induced/deduced bottlenecks, and writes tailored PAS outreach on behalf of reps.",
-    platforms: "Claude 3.5 Sonnet, GPT-4o, Vercel AI SDK",
+      "Drafts PAS outreach with your LLM key (BYOK) or labeled template copy when no key is configured.",
+    platforms: "Your LLM key (BYOK) or template mode",
     binding: "@n8n/n8n-nodes-langchain.agent",
     stage: "ai" as const,
     icon: "Sparkles" as const,
@@ -803,10 +809,10 @@ export const ARCHITECTURE_BLUEPRINT_NODES = [
     node: "06 Approval Switch",
     title: "Approval Switch",
     caption:
-      "Routes drafted messages into a private channel for quick 1-click SDR approval (Human-in-the-loop).",
+      "Pauses execution for human review; nothing enrolls or sends until a human approves.",
     function:
-      "Routes drafted messages into a private channel for quick 1-click SDR approval (Human-in-the-loop).",
-    platforms: "Slack Webhooks, ROSTR Approvals API",
+      "Pauses execution for human review; nothing enrolls or sends until a human approves.",
+    platforms: "n8n Wait node + approval webhook",
     binding: "n8n-nodes-base.switch",
     stage: "logic" as const,
     icon: "Scale" as const,
@@ -816,10 +822,10 @@ export const ARCHITECTURE_BLUEPRINT_NODES = [
     node: "07 CRM & Sequencer",
     title: "CRM & Sequencer",
     caption:
-      "Auto-upserts records, attaches research notes, and enrolls leads into multi-day cadences.",
+      "Approval-gated enroll node for your sequencer account, after the CRM dedupe check and human approval.",
     function:
-      "Auto-upserts records, attaches research notes, and enrolls leads into multi-day cadences.",
-    platforms: "HubSpot Sales, Outreach, Smartlead",
+      "Approval-gated enroll node for your sequencer account, after the CRM dedupe check and human approval.",
+    platforms: "Your sequencer account",
     binding: "n8n-nodes-base.smartlead",
     stage: "sequence" as const,
     icon: "Send" as const,
@@ -879,13 +885,13 @@ export const C4_SYSTEM_CONTEXT_LINKS = [
     link: "Platform to Customer n8n Instance",
     protocol: "REST API (X-N8N-API-KEY) & MCP Trigger",
     flows:
-      "Deploys 7-node workflows, exposes @n8n/n8n-nodes-langchain.mcpTrigger, and ingests read-only execution telemetry",
+      "Pushes generated workflow JSON to your connected instance (created inactive); execution telemetry is demo/sample until connected",
   },
   {
     link: "Platform to Composio OAuth Hub",
-    protocol: "Composio SDK / OAuth 2.0",
+    protocol: "Composio REST (when COMPOSIO_API_KEY is configured)",
     flows:
-      "1-click OAuth connections for HubSpot, Salesforce, Twenty, Apollo, Slack, Gmail, and LinkedIn",
+      "Connection-status checks for tools you connect via Composio; demo-labeled when unconfigured",
   },
   {
     link: "Platform to LLM Inference Providers",
@@ -895,11 +901,11 @@ export const C4_SYSTEM_CONTEXT_LINKS = [
   {
     link: "Platform to Outreach Sequencer",
     protocol: "REST API",
-    flows: "Enrolls approved prospects with custom Framework A or Framework B copy",
+    flows: "Approval-gated enroll node enrolls approved prospects into your sequencer account",
   },
   {
     link: "Platform to Slack Workspace",
     protocol: "Webhooks",
-    flows: "Dispatches high-urgency lead cards and 1-click approval requests",
+    flows: "Optional Slack alert node in generated workflows, using your Slack webhook",
   },
 ] as const;

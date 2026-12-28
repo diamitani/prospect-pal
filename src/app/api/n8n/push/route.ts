@@ -1,153 +1,124 @@
 /**
- * POST /api/n8n/push
- * Pushes a generated workflow JSON directly into the user's n8n instance.
- * Requires: n8nUrl (e.g. https://myinstance.app.n8n.cloud), n8nApiKey, workflowJson
+ * POST /api/n8n/push — canonical n8n deploy route.
+ *
+ * Pushes a generated workflow JSON into the signed-in user's n8n instance
+ * and verifies it by fetching the created workflow back.
+ *
+ * Body: { workflowJson: string | object, workflowName?, n8nUrl?, n8nApiKey? }
+ * When n8nUrl/n8nApiKey are omitted, the user's saved n8n connection from
+ * the vault (/api/connections) is used. Credentials are accepted only in
+ * the POST body — never in a query string (the old GET ?url=&key= test
+ * endpoint is gone; use POST /api/connections/test).
  */
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth-supabase";
+import { getConnectionSecret } from "@/lib/connections/vault";
+import { deployWorkflowToN8n } from "@/lib/connections/n8n-deploy";
+import {
+  connectionErrorResponse,
+  readJsonBody,
+  requireSessionUserId,
+  unauthorized,
+} from "@/lib/connections/route-helpers";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-interface N8nWorkflow {
-  id?:    string;
-  name?:  string;
-  nodes?: unknown[];
-  active?: boolean;
+interface PushBody {
+  n8nUrl?: string;
+  n8nApiKey?: string;
+  workflowJson?: string | Record<string, unknown>;
+  workflowName?: string;
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const userId = await requireSessionUserId();
+  if (!userId) return unauthorized();
+
+  const body = await readJsonBody<PushBody>(req);
+  if (!body || body.workflowJson == null) {
+    return NextResponse.json(
+      { error: "workflowJson is required" },
+      { status: 400 }
+    );
   }
 
-  let body: { n8nUrl?: string; n8nApiKey?: string; workflowJson?: string; workflowName?: string };
+  let workflow: unknown;
+  if (typeof body.workflowJson === "string") {
+    try {
+      workflow = JSON.parse(body.workflowJson);
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid workflow JSON — could not parse" },
+        { status: 400 }
+      );
+    }
+  } else {
+    workflow = body.workflowJson;
+  }
+
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+    let instanceUrl = body.n8nUrl?.trim() || null;
+    let apiKey = body.n8nApiKey?.trim() || null;
 
-  const { n8nUrl, n8nApiKey, workflowJson, workflowName } = body;
+    if (!instanceUrl || !apiKey) {
+      const saved = await getConnectionSecret(userId, "n8n");
+      if (saved) {
+        instanceUrl = instanceUrl ?? saved.instanceUrl;
+        apiKey = apiKey ?? saved.secret;
+      }
+    }
 
-  if (!n8nUrl || !n8nApiKey || !workflowJson) {
-    return NextResponse.json({ error: "n8nUrl, n8nApiKey, and workflowJson are required" }, { status: 400 });
-  }
+    if (!instanceUrl || !apiKey) {
+      return NextResponse.json(
+        {
+          error:
+            "No n8n connection available. Connect your n8n instance in Settings → Connections, " +
+            "or send n8nUrl and n8nApiKey in the request body.",
+        },
+        { status: 400 }
+      );
+    }
 
-  // Normalize base URL
-  const base = n8nUrl.replace(/\/+$/, "");
-
-  // Step 1: Validate credentials by listing workflows
-  let testRes: Response;
-  try {
-    testRes = await fetch(`${base}/api/v1/workflows?limit=1`, {
-      headers: {
-        "X-N8N-API-KEY": n8nApiKey,
-        "Content-Type":  "application/json",
-      },
+    const result = await deployWorkflowToN8n({
+      instanceUrl,
+      apiKey,
+      workflow,
+      workflowName: body.workflowName,
     });
-  } catch (err) {
-    return NextResponse.json({
-      error: `Cannot reach n8n instance at ${base}. Check the URL and make sure it's publicly accessible.`,
-    }, { status: 400 });
-  }
 
-  if (!testRes.ok) {
-    const text = await testRes.text().catch(() => "");
-    return NextResponse.json({
-      error: testRes.status === 401
-        ? "Invalid n8n API key — check Settings → API in your n8n instance"
-        : `n8n returned ${testRes.status}: ${text.slice(0, 200)}`,
-    }, { status: 400 });
-  }
-
-  // Step 2: Parse the workflow JSON
-  let workflowData: N8nWorkflow;
-  try {
-    workflowData = JSON.parse(workflowJson);
-  } catch {
-    return NextResponse.json({ error: "Invalid workflow JSON — could not parse" }, { status: 400 });
-  }
-
-  // Step 3: Create the workflow in n8n
-  const createPayload = {
-    name:        workflowName || `Prospect PAL — ${new Date().toLocaleDateString()}`,
-    nodes:       workflowData.nodes || [],
-    connections: (workflowData as Record<string, unknown>).connections || {},
-    settings:    { executionOrder: "v1" },
-    active:      false,  // Start inactive — user activates manually after review
-  };
-
-  let createRes: Response;
-  try {
-    createRes = await fetch(`${base}/api/v1/workflows`, {
-      method: "POST",
-      headers: {
-        "X-N8N-API-KEY": n8nApiKey,
-        "Content-Type":  "application/json",
+    return NextResponse.json(
+      {
+        success: result.ok,
+        verified: result.verified ?? false,
+        workflowId: result.workflowId,
+        workflowUrl: result.workflowUrl,
+        nodeCount: result.nodeCount,
+        name: result.name,
+        message: result.message,
+        ...(result.ok ? {} : { error: result.message }),
       },
-      body: JSON.stringify(createPayload),
-    });
+      { status: result.httpStatus }
+    );
   } catch (err) {
-    return NextResponse.json({
-      error: `Failed to create workflow in n8n: ${err instanceof Error ? err.message : "Network error"}`,
-    }, { status: 500 });
+    // assertSafeInstanceUrl validation errors land here.
+    return connectionErrorResponse(err);
   }
-
-  if (!createRes.ok) {
-    const text = await createRes.text().catch(() => "");
-    return NextResponse.json({
-      error: `n8n rejected the workflow (${createRes.status}): ${text.slice(0, 300)}`,
-    }, { status: 400 });
-  }
-
-  const created = await createRes.json() as N8nWorkflow;
-  const workflowId = created.id;
-
-  // Step 4: Return the workflow canvas URL
-  const canvasUrl = `${base}/workflow/${workflowId}`;
-
-  return NextResponse.json({
-    success:    true,
-    workflowId,
-    workflowUrl: canvasUrl,
-    nodeCount:  (createPayload.nodes as unknown[]).length,
-    name:       createPayload.name,
-    message:    `Workflow "${createPayload.name}" created in your n8n instance. Click "Open in n8n" to view the canvas.`,
-  });
 }
 
 /**
- * GET /api/n8n/push
- * Test connectivity to a user's n8n instance.
+ * The old GET connectivity test took the API key in the query string
+ * (?url=&key=), which leaks into logs/history. Removed: use
+ * POST /api/connections/test with credentials in the body.
  */
-export async function GET(req: NextRequest) {
-  const session = await getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const { searchParams } = new URL(req.url);
-  const n8nUrl    = searchParams.get("url");
-  const n8nApiKey = searchParams.get("key");
-
-  if (!n8nUrl || !n8nApiKey) {
-    return NextResponse.json({ error: "url and key query params required" }, { status: 400 });
-  }
-
-  try {
-    const base = n8nUrl.replace(/\/+$/, "");
-    const res  = await fetch(`${base}/api/v1/workflows?limit=1`, {
-      headers: { "X-N8N-API-KEY": n8nApiKey },
-    });
-    if (!res.ok) {
-      return NextResponse.json({ connected: false, error: `HTTP ${res.status}` });
-    }
-    const data = await res.json() as { count?: number; data?: unknown[] };
-    return NextResponse.json({
-      connected:      true,
-      workflowCount:  data.count ?? (data.data?.length ?? 0),
-    });
-  } catch (err) {
-    return NextResponse.json({ connected: false, error: err instanceof Error ? err.message : "Connection failed" });
-  }
+export async function GET() {
+  const userId = await requireSessionUserId();
+  if (!userId) return unauthorized();
+  return NextResponse.json(
+    {
+      error:
+        "GET /api/n8n/push is removed — API keys must never travel in a query string. " +
+        "Use POST /api/connections/test to test an n8n connection, or POST /api/n8n/push to deploy.",
+    },
+    { status: 410 }
+  );
 }
