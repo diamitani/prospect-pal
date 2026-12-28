@@ -34,7 +34,10 @@ async function ask(
 
 /**
  * Turns steps 04 (research_prospect) and 05 (write_email) into live Claude calls
- * when ANTHROPIC_API_KEY is configured, while falling back to stubProviders if a network error occurs.
+ * when ANTHROPIC_API_KEY is configured (BYOK). Real Claude results are NOT
+ * labeled demo. If the call fails, it falls back to stubProviders, whose
+ * results ARE labeled demo:true + _demo_notice. All other steps remain the
+ * demo stub providers and are labeled demo as well.
  */
 export function claudeProviders(fetchImpl?: FetchLike): Providers {
   return {
@@ -48,9 +51,14 @@ export function claudeProviders(fetchImpl?: FetchLike): Providers {
           JSON.stringify(i),
           fetchImpl
         );
-        return JSON.parse(
+        const brief = JSON.parse(
           text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)
         ) as Brief;
+        // Real provider result: never carry demo labeling, even if the
+        // model echoed it back.
+        delete brief.demo;
+        delete brief._demo_notice;
+        return brief;
       } catch {
         return stubProviders.researchProspect(i);
       }

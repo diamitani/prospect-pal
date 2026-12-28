@@ -111,7 +111,7 @@ export default function BuilderView({ wizardData, onCompiled }: BuilderViewProps
   const [showApiKeyInput, setShowApiKeyInput] = useState(false);
   const [result, setResult] = useState<OrchestrationResult | null>(null);
   const [isDeployModalOpen, setIsDeployModalOpen] = useState(false);
-  const [deployedWorkflow, setDeployedWorkflow] = useState<{ id: string; active: boolean; url: string } | null>(null);
+  const [deployedWorkflow, setDeployedWorkflow] = useState<{ id: string; url: string } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { nodes: generatedNodes, connections: generatedConnections } = useMemo(() => buildNodeSequence({ ...config, companyUrls: [], companyPrompt: "" }), [config]);
@@ -522,25 +522,20 @@ export default function BuilderView({ wizardData, onCompiled }: BuilderViewProps
               <div style={{ display: "flex", gap: 8, alignItems: "center", flex: 1 }}>
                 {deployedWorkflow && (
                   <Button
-                    variant={deployedWorkflow.active ? "primary" : "outline"}
+                    variant="outline"
                     style={{ flex: 1 }}
-                    onClick={async () => {
-                      const active = !deployedWorkflow.active;
-                      setDeployedWorkflow({ ...deployedWorkflow, active });
-                      await fetch("/api/n8n/connect", {
-                        method: "PUT",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          instanceUrl: localStorage.getItem("n8n_instance_url"),
-                          apiKey: localStorage.getItem("n8n_api_key"),
-                          workflowId: deployedWorkflow.id,
-                          active,
-                        }),
-                      });
+                    disabled={!deployedWorkflow.url}
+                    onClick={() => {
+                      // Activation happens in the user's own n8n instance;
+                      // there is no activate endpoint and no credentials in
+                      // the browser. The push creates the workflow inactive.
+                      if (deployedWorkflow.url) {
+                        window.open(deployedWorkflow.url, "_blank", "noopener,noreferrer");
+                      }
                     }}
                   >
-                    <Icon name={deployedWorkflow.active ? "Activity" : "Power"} size={14} style={{ marginRight: 6 }} />
-                    {deployedWorkflow.active ? "Active" : "Activate"}
+                    <Icon name="Power" size={14} style={{ marginRight: 6 }} />
+                    Open in n8n to activate
                   </Button>
                 )}
                 <Button variant="accent" onClick={() => setIsDeployModalOpen(true)} style={{ flex: 1 }}>
@@ -704,17 +699,25 @@ export default function BuilderView({ wizardData, onCompiled }: BuilderViewProps
         isOpen={isDeployModalOpen}
         onClose={() => setIsDeployModalOpen(false)}
         workflowJson={result?.workflow}
+        workflowName={
+          typeof (result?.workflow as { name?: unknown } | undefined)?.name === "string"
+            ? ((result?.workflow as { name: string }).name)
+            : "Prospect Pal workflow"
+        }
         onDeploySuccess={(res) => {
           setIsDeployModalOpen(false);
-          if (res.deployed) {
-            setDeployedWorkflow({ id: res.deployed.id, active: false, url: res.deployed.url });
+          if (res.workflowId || res.workflowUrl) {
+            setDeployedWorkflow({ id: res.workflowId ?? "", url: res.workflowUrl ?? "" });
           }
+          const where = res.workflowUrl
+            ? `[Open it in your n8n instance](${res.workflowUrl}) to review and activate it.`
+            : "Open your n8n instance to review and activate it.";
           setMessages((prev) => [
             ...prev,
             {
               id: `deploy-${Date.now()}`,
               role: "assistant",
-              parts: [{ type: "text", text: `🚀 Successfully pushed workflow to n8n!\n\n[View it in n8n](${res.deployed?.url || res.editorUrl || "your n8n instance"}) to activate it and start automating.` }],
+              parts: [{ type: "text", text: `Pushed the workflow to your connected n8n instance (created inactive).\n\n${where}` }],
             } as unknown as UIMessage,
           ]);
         }}

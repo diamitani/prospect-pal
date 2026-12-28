@@ -4,13 +4,15 @@ import { useState, useEffect, FormEvent, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Logo } from "@/components/ds/brand/Logo";
-import { PLANS, PLAN_IDS, quotePlan, resolveInterval, resolvePlanId, checkoutHref } from "@/lib/plans";
+import { PLANS, PLAN_IDS, quotePlan, checkoutHref } from "@/lib/plans";
+import { parseCheckoutParams } from "./plan-param";
 
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const planParam = searchParams.get("plan");
-  const planId = resolvePlanId(planParam);
-  const interval = resolveInterval(searchParams.get("interval"));
+  const parsed = parseCheckoutParams(planParam, searchParams.get("interval"));
+  const planId = parsed.ok ? parsed.planId : null;
+  const interval = parsed.ok ? parsed.interval : "monthly";
   const quote = planId ? quotePlan(planId, interval) : null;
   const plan = quote?.plan;
 
@@ -80,7 +82,12 @@ function CheckoutContent() {
         <div style={{ width: "100%", maxWidth: 560, background: "white", borderRadius: 12, border: "1px solid #e5e5e0", padding: 28 }}>
           <h1 style={{ fontSize: 22, fontWeight: 800, margin: "0 0 8px" }}>Choose a plan</h1>
           <p style={{ fontSize: 14, color: "#6B7280", margin: "0 0 20px" }}>
-            {planParam ? `We could not find a plan called "${planParam}". ` : ""}Pick the exact plan and billing period you want — checkout will show that same plan and price.
+            {!parsed.ok && parsed.reason === "unknown_plan"
+              ? `We could not find a plan called "${parsed.planParam}". `
+              : !parsed.ok && parsed.reason === "unknown_interval"
+                ? `We could not find a billing period called "${parsed.intervalParam}" (use monthly or annual). `
+                : "No plan was selected. "}
+            Pick the exact plan and billing period you want — checkout will show that same plan and price. Nothing is pre-selected for you.
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {PLAN_IDS.map((id) => (
@@ -155,7 +162,7 @@ function CheckoutContent() {
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
               <span style={{ fontSize: 16 }}>🛡️</span>
-              <span style={{ fontSize: 12, color: "#9CA3CB" }}>Your API keys stay local — we never store them</span>
+              <span style={{ fontSize: 12, color: "#9CA3CB" }}>Keys you connect are encrypted server-side in the vault — never stored in your browser</span>
             </div>
             {plan.id !== "diy" && (
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

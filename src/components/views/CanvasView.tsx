@@ -49,10 +49,16 @@ export default function CanvasView({ projectId, projectName }: CanvasViewProps) 
   const [zoom, setZoom] = useState(100);
   const [targetPlatform, setTargetPlatform] = useState<"n8n" | "make" | "gumloop">("n8n");
   const [isDeployModalOpen, setIsDeployModalOpen] = useState(false);
-  const [instanceUrl, setInstanceUrl] = useState("https://n8n.yourcompany.com");
-  const [instanceKey, setInstanceKey] = useState("");
   const [isDeploying, setIsDeploying] = useState(false);
-  const [deploySuccess, setDeploySuccess] = useState(false);
+  const [deployError, setDeployError] = useState<string | null>(null);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [needsConnection, setNeedsConnection] = useState(false);
+  const [deployResult, setDeployResult] = useState<{
+    workflowUrl?: string;
+    workflowId?: string;
+    nodeCount?: number;
+    name?: string;
+  } | null>(null);
 
   const selectedNode = selectedNodeId ? nodes.find((n) => n.id === selectedNodeId) : null;
 
@@ -95,18 +101,107 @@ export default function CanvasView({ projectId, projectName }: CanvasViewProps) 
     document.body.removeChild(a);
   };
 
-  const handleExecuteDeploy = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsDeploying(true);
+  const openDeployModal = () => {
+    setDeployError(null);
+    setNeedsSignIn(false);
+    setNeedsConnection(false);
+    setDeployResult(null);
+    setIsDeployModalOpen(true);
+  };
 
-    setTimeout(() => {
+  /**
+   * Push this canvas to the signed-in user's own n8n instance via the
+   * server-side connections vault (same flow as DeployModal): the instance
+   * URL + API key come from Settings → Connections and are never entered,
+   * seen, or stored in this browser. No simulated success — the result
+   * shown is exactly what POST /api/n8n/push returns.
+   */
+  const handleExecuteDeploy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDeployError(null);
+    setNeedsSignIn(false);
+    setNeedsConnection(false);
+    setDeployResult(null);
+
+    if (targetPlatform !== "n8n") {
+      setDeployError(
+        `Direct deploy is only available for n8n. Switch the target platform to n8n, or use Export JSON to import into ${targetPlatform === "make" ? "Make.com" : "Gumloop"} manually.`
+      );
+      return;
+    }
+
+    const workflowName = projectName || "Prospect PAL Engine";
+    const nameById = new Map(nodes.map((n) => [n.id, n.label]));
+    const connections: Record<
+      string,
+      { main: Array<Array<{ node: string; type: string; index: number }>> }
+    > = {};
+    for (const [fromId, toId] of CONNECTIONS) {
+      const from = nameById.get(fromId);
+      const to = nameById.get(toId);
+      if (!from || !to) continue;
+      connections[from] ??= { main: [[]] };
+      connections[from].main[0].push({ node: to, type: "main", index: 0 });
+    }
+    const workflowJson = {
+      name: workflowName,
+      nodes: nodes.map((n, i) => ({
+        id: n.id,
+        name: n.label,
+        type: n.type,
+        typeVersion: 1,
+        position: [220 + i * 220, 300],
+        parameters: {},
+        notes: n.subtitle,
+      })),
+      connections,
+      settings: { executionOrder: "v1" },
+    };
+
+    setIsDeploying(true);
+    try {
+      const res = await fetch("/api/n8n/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workflowJson, workflowName }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        workflowId?: string;
+        workflowUrl?: string;
+        nodeCount?: number;
+        name?: string;
+        message?: string;
+        error?: string;
+      };
+
+      if (res.status === 401) {
+        setNeedsSignIn(true);
+        setDeployError("You need to sign in before deploying to your n8n instance.");
+        return;
+      }
+      if (res.status === 400 || res.status === 503) {
+        // 400 = no saved connection (or n8n rejected the workflow);
+        // 503 = vault not configured server-side. Both are fixed via
+        // Settings → Connections (or an admin setting the vault env),
+        // never by typing a key here.
+        setNeedsConnection(true);
+        setDeployError(
+          data.error ||
+            "No n8n connection available. Connect your n8n instance in Settings → Connections, then try again."
+        );
+        return;
+      }
+      if (!res.ok || data.success === false) {
+        setDeployError(data.error || data.message || "Failed to deploy workflow");
+        return;
+      }
+      setDeployResult(data);
+    } catch (err) {
+      setDeployError(err instanceof Error ? err.message : "An unexpected error occurred.");
+    } finally {
       setIsDeploying(false);
-      setDeploySuccess(true);
-      setTimeout(() => {
-        setIsDeployModalOpen(false);
-        setDeploySuccess(false);
-      }, 1500);
-    }, 1200);
+    }
   };
 
   return (
@@ -126,9 +221,9 @@ export default function CanvasView({ projectId, projectName }: CanvasViewProps) 
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <h2 style={{ fontSize: "var(--text-h4)", fontWeight: 700, margin: 0, color: "var(--text-primary)" }}>
-            {projectName || "Live Outbound Engine Canvas"}
+            {projectName || "Outbound Engine Canvas preview"}
           </h2>
-          <Badge tone="verified">9 nodes</Badge>
+          <Badge tone="verified">9-node preview</Badge>
 
           {/* Target Platform Switcher */}
           <div style={{ display: "flex", gap: 4, background: "var(--surface-sunken)", padding: 3, borderRadius: "var(--radius-md)", marginLeft: 8 }}>
@@ -186,10 +281,23 @@ export default function CanvasView({ projectId, projectName }: CanvasViewProps) 
           <Button variant="outline" size="sm" icon="Download" onClick={handleExportJSON}>
             Export JSON
           </Button>
-          <Button variant="accent" size="sm" icon="Play" onClick={() => setIsDeployModalOpen(true)}>
-            Connect & Deploy
+          <Button variant="accent" size="sm" icon="Play" onClick={openDeployModal}>
+            Deploy to my n8n
           </Button>
         </div>
+      </div>
+
+      <div
+        role="note"
+        style={{
+          padding: "8px 20px",
+          fontSize: 12,
+          color: "var(--text-secondary)",
+          background: "var(--surface-sunken)",
+          borderBottom: "1px solid var(--border-hairline)",
+        }}
+      >
+        Canvas preview — display only; the deployable artifact is the generated n8n JSON. Editing labels here does not change a deployed workflow.
       </div>
 
       {/* Main Canvas Area */}
@@ -223,7 +331,7 @@ export default function CanvasView({ projectId, projectName }: CanvasViewProps) 
         )}
       </div>
 
-      {/* 1-Click Deploy Modal */}
+      {/* Deploy Modal — vault flow, no credentials in browser */}
       {isDeployModalOpen && (
         <div
           style={{
@@ -252,10 +360,10 @@ export default function CanvasView({ projectId, projectName }: CanvasViewProps) 
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--text-primary)" }}>
-                  Deploy to your {targetPlatform.toUpperCase()} Instance
+                  Deploy to your n8n instance
                 </h3>
                 <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text-secondary)" }}>
-                  One-click push directly to your self-hosted or cloud instance via public API.
+                  Pushes this canvas to the n8n instance you connected in Settings → Connections.
                 </p>
               </div>
               <button
@@ -266,61 +374,68 @@ export default function CanvasView({ projectId, projectName }: CanvasViewProps) 
               </button>
             </div>
 
-            {deploySuccess ? (
+            {deployResult ? (
               <div style={{ textAlign: "center", padding: "28px 0" }}>
                 <CheckCircle2 size={48} color="var(--signal-verified)" style={{ margin: "0 auto 12px" }} />
                 <h4 style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>
-                  Workflow Deployed Successfully!
+                  Workflow created in your n8n instance
                 </h4>
-                <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
-                  Imported 9 nodes into instance. Activation state: <strong>Active</strong>.
+                <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--text-secondary)" }}>
+                  {deployResult.nodeCount != null
+                    ? `Created ${deployResult.nodeCount} nodes. `
+                    : ""}
+                  The workflow was created <strong>inactive</strong> — review
+                  it, configure its node credentials, and activate it in n8n
+                  yourself.
                 </p>
+                {deployResult.workflowUrl && (
+                  <p style={{ margin: "0 0 16px", fontSize: 13 }}>
+                    <a href={deployResult.workflowUrl} target="_blank" rel="noreferrer">
+                      Open it in your n8n instance
+                    </a>
+                  </p>
+                )}
+                <Button variant="accent" size="md" onClick={() => setIsDeployModalOpen(false)}>
+                  Done
+                </Button>
               </div>
             ) : (
               <form onSubmit={handleExecuteDeploy} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-primary)", marginBottom: 4 }}>
-                    Instance API URL
-                  </label>
-                  <input
-                    type="url"
-                    required
-                    value={instanceUrl}
-                    onChange={(e) => setInstanceUrl(e.target.value)}
-                    placeholder="https://n8n.yourcompany.com"
-                    style={{
-                      width: "100%",
-                      padding: "8px 12px",
-                      borderRadius: "var(--radius-md)",
-                      border: "1px solid var(--border-hairline)",
-                      fontSize: 13,
-                      fontFamily: "var(--font-data)",
-                      outline: "none",
-                    }}
-                  />
-                </div>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
+                  Your instance URL and API key stay in the server-side vault
+                  (Settings → Connections) — they are never entered or
+                  stored in this browser. The workflow is created inactive;
+                  review and activate it in n8n yourself.
+                </p>
 
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-primary)", marginBottom: 4 }}>
-                    Instance Admin API Key
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={instanceKey}
-                    onChange={(e) => setInstanceKey(e.target.value)}
-                    placeholder="n8n_api_••••••••••••••••"
+                {deployError && (
+                  <div
+                    role="alert"
                     style={{
-                      width: "100%",
-                      padding: "8px 12px",
+                      padding: 12,
                       borderRadius: "var(--radius-md)",
-                      border: "1px solid var(--border-hairline)",
+                      background: "var(--color-danger-subtle, var(--surface-sunken))",
+                      color: "var(--color-danger, var(--text-primary))",
                       fontSize: 13,
-                      fontFamily: "var(--font-data)",
-                      outline: "none",
                     }}
-                  />
-                </div>
+                  >
+                    {deployError}
+                    {needsSignIn && (
+                      <div style={{ marginTop: 8 }}>
+                        <a href="/login">Sign in</a>, then come back and deploy again.
+                      </div>
+                    )}
+                    {needsConnection && (
+                      <div style={{ marginTop: 8 }}>
+                        Open <strong>Settings → Connections</strong>, connect
+                        your n8n instance (instance URL + API key with workflow
+                        write access), then try again. If the vault itself is
+                        not configured, an admin needs to set the server
+                        environment first.
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div
                   style={{
@@ -335,15 +450,15 @@ export default function CanvasView({ projectId, projectName }: CanvasViewProps) 
                   }}
                 >
                   <Lock size={14} color="var(--signal-verified)" />
-                  <span>Zero-Storage Guarantee: Key is used once in browser session and never saved.</span>
+                  <span>Credentials come from the connections vault — nothing to type here.</span>
                 </div>
 
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 8 }}>
-                  <Button variant="outline" size="md" onClick={() => setIsDeployModalOpen(false)}>
+                  <Button variant="outline" size="md" onClick={() => setIsDeployModalOpen(false)} disabled={isDeploying}>
                     Cancel
                   </Button>
-                  <Button variant="accent" size="md" icon="Play" disabled={isDeploying}>
-                    {isDeploying ? "Deploying Graph..." : "Push to Instance"}
+                  <Button variant="accent" size="md" icon="Play" type="submit" disabled={isDeploying}>
+                    {isDeploying ? "Pushing..." : "Push to my n8n"}
                   </Button>
                 </div>
               </form>

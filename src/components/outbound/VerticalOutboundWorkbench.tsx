@@ -2,7 +2,6 @@
 
 import { useState, useCallback } from "react";
 import { Badge, Button, Icon } from "@/components/ds";
-import { DEMO_API_KEY } from "@/lib/mcp/constants";
 
 interface StepResult {
   status: "idle" | "running" | "done" | "bypassed" | "pending_approval" | "sent" | "error";
@@ -65,6 +64,10 @@ export function VerticalOutboundWorkbench() {
   const [sequencerId, setSequencerId] = useState("smartlead_prod_campaign");
 
   const [running, setRunning] = useState(false);
+  // User's own sg_live_ key, held in memory only (never stored). Blank =
+  // signed-in dashboard session, which runs demo-labeled stub providers
+  // unless the account holds an entitlement. No public/demo key exists.
+  const [mcpApiKey, setMcpApiKey] = useState("");
   const [approving, setApproving] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [n8nActionLoading, setN8nActionLoading] = useState<string | null>(null);
@@ -171,7 +174,7 @@ export function VerticalOutboundWorkbench() {
         approvalId: "apr_demo_9f21c",
         contactsStaged: 2,
         route: "sequencer",
-        next: 'Human approval required before live enrollment. Click "Approve & Enroll" to authorize.',
+        next: "Human approval required before live enrollment. Stage the request here; an operator approves it server-side — this browser cannot approve itself.",
       },
     },
   });
@@ -181,7 +184,9 @@ export function VerticalOutboundWorkbench() {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${DEMO_API_KEY}`,
+        ...(mcpApiKey.trim()
+          ? { authorization: `Bearer ${mcpApiKey.trim()}` }
+          : {}),
       },
       body: JSON.stringify({
         jsonrpc: "2.0",
@@ -190,7 +195,19 @@ export function VerticalOutboundWorkbench() {
         params: { name, arguments: args },
       }),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        isError: true,
+        data: {
+          error:
+            json?.error ||
+            (res.status === 401
+              ? "Sign in to the dashboard for demo mode, or paste your own sg_live_ API key above."
+              : `MCP request failed (${res.status}).`),
+        } as Record<string, unknown>,
+      };
+    }
     const text = json?.result?.content?.[0]?.text;
     const isError = Boolean(json?.result?.isError);
     let parsed: Record<string, unknown> = {};
@@ -358,12 +375,21 @@ export function VerticalOutboundWorkbench() {
     }));
   };
 
+  /**
+   * Stage (or re-check) the human-approval request. This browser never
+   * approves its own enrollment and never holds the operator
+   * APPROVAL_SECRET: an operator decides via POST /api/approvals/:id
+   * (dashboard/Slack webhook) with that server-side secret. Clicking again
+   * after external approval executes the approved payload exactly once;
+   * until then the step stays honestly pending_approval.
+   */
   const handleApproveAndSend = async () => {
     setApproving(true);
     try {
       let currentApprovalId = String(steps[6]?.data?.approvalId || "");
-      // If using initial seeded state id, create a live approval in store first
-      if (!currentApprovalId || currentApprovalId === "apr_demo_9f21c") {
+      const isSeeded = !currentApprovalId || currentApprovalId === "apr_demo_9f21c";
+
+      if (isSeeded) {
         const staged = await callMcpTool("enroll_outreach", {
           route: outreachRoute,
           sequencerId: outreachRoute === "sequencer" ? sequencerId : undefined,
@@ -377,28 +403,43 @@ export function VerticalOutboundWorkbench() {
           ],
         });
         currentApprovalId = String(staged.data?.approvalId || "");
+        if (!currentApprovalId) {
+          setSteps((prev) => ({
+            ...prev,
+            6: { status: "error", data: staged.data },
+          }));
+          return;
+        }
+        setSteps((prev) => ({
+          ...prev,
+          6: {
+            status: "pending_approval",
+            data: {
+              ...staged.data,
+              approvalId: currentApprovalId,
+              next: `Waiting for operator approval of ${currentApprovalId} (POST /api/approvals/${currentApprovalId} with the server-side APPROVAL_SECRET). Nothing has been sent. Click again after approval to execute.`,
+            },
+          },
+        }));
+        return;
       }
-
-      if (!currentApprovalId) return;
-
-      await fetch(`/api/approvals/${currentApprovalId}`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-approval-secret": "salesgency-operator-approval-secret-2026",
-        },
-        body: JSON.stringify({ decision: "approved" }),
-      });
 
       const executed = await callMcpTool("enroll_outreach", {
         route: outreachRoute,
         approvalId: currentApprovalId,
       });
-
+      const executedStatus = String(executed.data?.status || "");
       setSteps((prev) => ({
         ...prev,
         6: {
-          status: executed.data?.status === "sent" ? "sent" : "done",
+          status:
+            executedStatus === "sent"
+              ? "sent"
+              : executedStatus === "pending_approval"
+                ? "pending_approval"
+                : executed.isError
+                  ? "error"
+                  : "done",
           data: executed.data,
         },
       }));
@@ -509,7 +550,7 @@ export function VerticalOutboundWorkbench() {
               color: "var(--champagne-200)",
             }}
           >
-            6 MCP tools · Human-gated send · 100% BYOK
+            MCP tools · Human-gated enroll · BYOK / demo-labeled
           </span>
         </div>
       </div>
@@ -903,6 +944,46 @@ export function VerticalOutboundWorkbench() {
             />
           </div>
 
+          {/* MCP auth: own key or dashboard-session demo mode */}
+          <div>
+            <label
+              htmlFor="mcp-api-key-input"
+              style={{
+                display: "block",
+                fontSize: "var(--text-caption)",
+                fontWeight: 600,
+                color: "var(--ink-200)",
+                marginBottom: 6,
+              }}
+            >
+              Your MCP API key (optional)
+            </label>
+            <input
+              id="mcp-api-key-input"
+              type="password"
+              autoComplete="off"
+              value={mcpApiKey}
+              onChange={(e) => setMcpApiKey(e.target.value)}
+              placeholder="sg_live_… (leave blank for session demo mode)"
+              style={{
+                width: "100%",
+                padding: "9px 12px",
+                borderRadius: "var(--radius-md)",
+                background: "var(--ink-900)",
+                border: "1px solid var(--border-deep)",
+                color: "var(--paper-0)",
+                fontSize: "var(--text-caption)",
+                fontFamily: "var(--font-data)",
+              }}
+            />
+            <p style={{ fontSize: "var(--text-micro)", color: "var(--ink-300)", marginTop: 6, lineHeight: 1.45 }}>
+              No public demo key. Blank uses your signed-in dashboard session:
+              demo mode with demo:true sample output and nothing sent, unless
+              your account holds an entitlement. A pasted key is kept in
+              memory only and never stored.
+            </p>
+          </div>
+
           {/* Execute Button */}
           <div style={{ marginTop: "auto", paddingTop: 6 }}>
             <Button
@@ -936,7 +1017,7 @@ export function VerticalOutboundWorkbench() {
                 onClick={() =>
                   handleCopy(
                     "mcp-curl",
-                    `curl -X POST https://prospect.salesgency.com/api/mcp -H "Authorization: Bearer ${DEMO_API_KEY}" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
+                    `curl -X POST https://prospect.salesgency.com/api/mcp -H "Authorization: Bearer <your-sg_live_-api-key>" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`
                   )
                 }
                 style={{
@@ -985,7 +1066,7 @@ export function VerticalOutboundWorkbench() {
                   letterSpacing: "0.08em",
                 }}
               >
-                Live Vertical Pipeline Execution
+                Vertical pipeline — demo sample until you run it
               </span>
               <h4
                 style={{
@@ -999,7 +1080,7 @@ export function VerticalOutboundWorkbench() {
               </h4>
             </div>
             <Badge tone="verified" icon="ShieldCheck">
-              CRM Dedupe Active
+              Demo sample
             </Badge>
           </div>
 
@@ -1534,7 +1615,7 @@ export function VerticalOutboundWorkbench() {
                   disabled={approving}
                   onClick={handleApproveAndSend}
                 >
-                  {approving ? "Approving..." : "Approve & Enroll (1-Click)"}
+                  {approving ? "Checking..." : "Stage / check operator approval"}
                 </Button>
               ) : (
                 <Button

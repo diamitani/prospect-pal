@@ -13,7 +13,6 @@ import {
   ROSTR_AGENTS,
   ROSTR_RUNTIME_MODULES,
 } from "@/lib/rostr/agents-registry";
-import { DEMO_API_KEY } from "@/lib/mcp/constants";
 
 const PACKAGE_STRUCTURE_FILES = [
   {
@@ -32,7 +31,7 @@ const PACKAGE_STRUCTURE_FILES = [
     file: "SKILL.md",
     label: "PAL execution playbook",
     description:
-      "Step-by-step Parse -> Ambiguity Scan -> Latent Intent -> Expand -> Compile instructions for autonomous harnesses.",
+      "Step-by-step Parse -> Ambiguity Scan -> Latent Intent -> Expand -> Compile instructions for your AI harness, with human approval before enrollment.",
   },
   {
     file: "tools.json",
@@ -44,7 +43,7 @@ const PACKAGE_STRUCTURE_FILES = [
     file: "workflow.n8n.json",
     label: "Importable n8n graph",
     description:
-      "Production 7-node / 9-node n8n workflow JSON wired with Schedule/Webhook triggers, CRM dedupe, and approval switches.",
+      "Compiled n8n workflow JSON (node count varies by selections) with trigger, CRM dedupe-check node, Apollo node when selected, and an approval-gated sequencer enroll node. Template/demo output is labeled.",
   },
   {
     file: "eval.json",
@@ -67,7 +66,7 @@ const HARNESS_SNIPPETS: Record<
       "type": "http",
       "url": "https://prospectpal.io/api/mcp",
       "headers": {
-        "Authorization": "Bearer ${DEMO_API_KEY}"
+        "Authorization": "Bearer <your-api-key>"
       }
     }
   }
@@ -81,7 +80,7 @@ const HARNESS_SNIPPETS: Record<
     "salesgency-rostr": {
       "url": "https://prospectpal.io/api/mcp",
       "headers": {
-        "Authorization": "Bearer ${DEMO_API_KEY}"
+        "Authorization": "Bearer <your-api-key>"
       }
     }
   }
@@ -98,7 +97,7 @@ const mcpResponse = await fetch("https://prospectpal.io/api/mcp", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "Authorization": "Bearer ${DEMO_API_KEY}",
+    "Authorization": "Bearer <your-api-key>",
   },
   body: JSON.stringify({
     jsonrpc: "2.0",
@@ -132,7 +131,7 @@ const mcpResponse = await fetch("https://prospectpal.io/api/mcp", {
 const FAQ = [
   {
     q: "How do I use the MCP server in my own AI harness?",
-    a: "Point Claude Code, Cursor, Antigravity, or your Vercel AI SDK / Cloudflare Worker client to POST /api/mcp with your Bearer sg_live_... API key. All 6 outbound tools (identify_signals through enroll_outreach) are immediately callable via JSON-RPC 2.0.",
+    a: "Point Claude Code, Cursor, Antigravity, or your Vercel AI SDK / Cloudflare Worker client to POST /api/mcp with your Bearer sg_live_... API key. All 6 outbound tools (identify_signals through enroll_outreach) are callable via JSON-RPC 2.0. Tools without a connected real provider return demo:true sample output; research/email use your Anthropic key (BYOK) when configured, and demo enroll sends nothing.",
   },
   {
     q: "How does the human approval gate protect outbound sends?",
@@ -302,7 +301,7 @@ export default function PackagesPage() {
               color: "var(--text-primary)",
             }}
           >
-            App Store &amp; MCP Marketplace for Autonomous Outbound.
+            Agent Packages &amp; MCP for Human-Approved Outbound.
           </h1>
 
           <p
@@ -493,7 +492,7 @@ export default function PackagesPage() {
                     >
                       {agent.approvalGates.length > 0
                         ? `Gate: ${agent.approvalGates.join(", ")}`
-                        : "Autonomous SLA Execution"}
+                        : "No Approval Gate"}
                     </span>
                     <a
                       href={`/api/rostr/agents?slug=${agent.slug}&download=1`}
@@ -842,7 +841,7 @@ export default function PackagesPage() {
                 },
                 {
                   title: "Human Approval Gate on Step 06",
-                  desc: "enroll_outreach never sends on first call. It creates a locked approval_id that requires a separate human POST /api/approvals/:id.",
+                  desc: "enroll_outreach never sends on first call. It creates a locked approval_id that requires a separate human POST /api/approvals/:id. With the demo provider, even approved execution returns demo_not_sent.",
                 },
                 {
                   title: "Dual Delivery Frameworks (A & B)",
